@@ -13,6 +13,11 @@ menores sí procede); cero secretos en el repo.
   **`Test_Update_18.1_a_19.8.1`** (ver `docs/HANDOFF/UPGRADE_19.8.1.md`). `hotfix-18.1` era la de producción hasta
   esa fecha y queda atrás hasta que se una la rama del upgrade: no desplegar desde ella. `develop` es un espejo
   viejo de upstream: no usarla. Estado git y ramas: `docs/HANDOFF/ESTADO_REPO.md`.
+- **Pendiente (2026-11-28):** la rama por defecto en GitHub sigue siendo `hotfix-18.1`. Plan aprobable: tag
+  `vidareal-prod-20261127` + rama `hotfix-19.8.1` como rama por defecto (ver `ESTADO_REPO.md`, actualización
+  2026-11-28). Hasta entonces, crear ramas nuevas desde `Test_Update_18.1_a_19.8.1`.
+- El repo en GitHub es **público**. Lo privado (mapa del servidor, inventario de accesos) va en el paquete de handoff
+  `Handoff_VidaReal_2026-11-28`, fuera del repo.
 - Producción: `personas.vidareal.tv` (IIS en VM Windows) + BD `Rock18`. Dev local:
   `http://localhost:6229` (IIS Express) + copia de `Rock18`.
 

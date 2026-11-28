@@ -49,8 +49,12 @@ Comprobados el 2026-11-24/25. Verificarlos de nuevo con `Get-DiagnosticoServidor
 ### 2b. Dónde quedó cada cosa en el servidor (resumen público)
 
 El **mapa detallado** (rutas de respaldos, ubicación de los archivos secretos, usuario del servidor, qué se puede borrar
-y cuándo) está en el paquete privado de handoff: **`MAPA_SERVIDOR_PROD.md`**, junto a `ACCESOS_Y_SECRETOS.md`. No va
-aquí porque este repo es público. En resumen:
+y cuándo) está en el paquete privado de handoff **`Handoff_VidaReal_2026-11-28`** (`01_PRIVADO\MAPA_SERVIDOR_PROD.md`,
+junto a `ACCESOS_Y_SECRETOS.md` y una plantilla de las entradas del gestor de contraseñas). El paquete trae además una
+copia de estos documentos, las herramientas de `Dev Tools/Upgrade/`, los resultados de la fase A y de la noche, y las
+DLLs del Rock Shop. **No trae contraseñas ni llaves, a propósito**: se piden al titular (Fredy Ramirez) y viven en el
+gestor de contraseñas o en el servidor. Lo entrega el titular en mano. No va aquí porque este repo es público.
+En resumen:
 
 - **Sitio en vivo:** `C:\inetpub\wwwroot` (Rock 19.8.1 desde el 27-nov). Al lado hay carpetas y un `.zip` de versiones
   anteriores que IIS no usa.
@@ -167,6 +171,9 @@ van dentro del kit, en `herramientas\`.
 
 ## 6. Pendientes que conviene resolver antes del próximo upgrade
 
+- **Rama de producción en GitHub** (pendiente al 2026-11-28): la rama por defecto sigue siendo `hotfix-18.1` (18.1).
+  Plan: tag `vidareal-prod-20261127` + rama `hotfix-19.8.1` como rama por defecto. Detalle en `ESTADO_REPO.md`,
+  actualización 2026-11-28. Hasta entonces, crear ramas desde `Test_Update_18.1_a_19.8.1`.
 - **Accesos no transferidos**: VM SQL, login sysadmin, Azure (sin ellos no se pueden usar los respaldos automáticos).
 - **Mover el código propio del core a plugins** (recomendación de `CAMBIOS_VS_UPSTREAM.md`): cada upgrade sería mucho
   más corto.
@@ -179,4 +186,6 @@ van dentro del kit, en `herramientas\`.
   se dejó así a propósito el 2026-11-27).
 - **Higiene del servidor web**: hay software y archivos personales que no tienen que ver con Rock en el escritorio del
   administrador; revisarlos con TI.
-- Versiones de los plugins del Rock Shop compatibles con la siguiente versión de Rock.
+- Versiones de los plugins del Rock Shop compatibles con la siguiente versión de Rock. El kit de la 19.8.1 no copió
+  ninguna DLL del Rock Shop (prod conservó las suyas). Ojo: prod tiene **otra versión de MinistryPass** que la que hay
+  en dev y en el paquete de handoff (`dll-terceros\LEEME.md`); no subir las de dev a prod.

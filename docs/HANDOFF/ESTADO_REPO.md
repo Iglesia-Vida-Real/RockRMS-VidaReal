@@ -5,6 +5,34 @@
 > documentados en `upgrade-19.8.1/CHECKLIST_PRODUCCION_19.8.1.md`). **`hotfix-18.1` quedó atrás**: no desplegar desde
 > ella ni hacer cambios ahí que vayan a prod hasta unir la rama del upgrade (paso F5 de la checklist, con aprobación).
 
+> **Actualización 2026-11-28 — ramas para el próximo upgrade (PENDIENTE, se retoma el lunes 2026-11-30).**
+>
+> Estado verificado con `git fetch` el 2026-11-28:
+>
+> | Ref | Commit | Qué es |
+> |---|---|---|
+> | `origin/Test_Update_18.1_a_19.8.1` | `4a8d263dc4` | **Lo que corre en prod**: kit `c190618011` + `RockWeb/Themes/VidAventuracheckin/Styles/.nocompile` (aplicado en prod esa noche) + solo documentación. Local = origin (nada sin push) |
+> | `origin/hotfix-18.1` | `81ed172522` | Rock 18.1. **Sigue siendo la rama por defecto en GitHub**, pero quedó atrás. Es ancestro de la rama del upgrade (unirla sería fast-forward, sin conflictos; 3,064 commits) |
+> | tag `vidareal-prod-20261015` | `36fa46789a` | Último estado de prod con la 18.1 |
+>
+> **Riesgo:** quien cree una rama desde la rama por defecto de GitHub hoy parte de la 18.1 y pierde el upgrade.
+> **Mientras no se haga lo de abajo, crear ramas desde `Test_Update_18.1_a_19.8.1`.**
+>
+> Plan propuesto (requiere aprobación de Fredy Ramirez; nada de esto toca prod, que se despliega a mano):
+> 1. Tag `vidareal-prod-20261127` en `4a8d263dc4` (convención de `CAMBIOS_VS_UPSTREAM.md` § «Cómo actualizar»).
+> 2. Rama **`hotfix-19.8.1`** desde ese commit como nueva rama de prod. Alternativa: fast-forward de `hotfix-18.1`
+>    (funciona, pero el nombre diría 18.1 con la 19 adentro).
+> 3. En GitHub, Settings → General → Default branch → `hotfix-19.8.1` (lo hace el titular del repo).
+> 4. Actualizar este archivo, `CLAUDE.md`, `ONBOARDING.md` y `GUIA_PROXIMO_UPGRADE.md` con la rama nueva.
+> 5. No borrar `hotfix-18.1` ni `Test_Update_18.1_a_19.8.1` (historia). El próximo upgrade crea
+>    `Test_Update_19.8.1_a_<versión>` desde `hotfix-19.8.1`.
+>
+> No usar el botón «Compare & pull request» del aviso de GitHub: abre un PR contra `hotfix-18.1`.
+>
+> El repo en GitHub es **público** (visto 2026-11-28): nada de IPs, nombres de servidores, usuarios ni secretos. Lo
+> privado (mapa del servidor, inventario de accesos) va en el paquete de handoff `Handoff_VidaReal_2026-11-28`, que se
+> entrega en mano (ver `GUIA_PROXIMO_UPGRADE.md` §2b).
+
 > Foto tomada el día del traspaso. Se generó con comandos de solo lectura (`git status`,
 > `git log`, `git for-each-ref`) en `C:\repos\Rock15.5` del dev saliente. **No se ejecutó ninguna
 > limpieza**; las recomendaciones de §6 quedan para el dev entrante.
@@ -15,7 +43,7 @@
 
 | Remoto | URL | Para qué |
 |---|---|---|
-| `origin` | `https://github.com/Iglesia-Vida-Real/Rock18.1.git` | **El fork de Vida Real.** Privado. Aquí se hace push. Organización `Iglesia-Vida-Real` (transferido desde `rodobriones/Rock15.5` el 2026-10-21; la URL vieja redirige). Rama por defecto: `hotfix-18.1`. |
+| `origin` | `https://github.com/Iglesia-Vida-Real/Rock18.1.git` | **El fork de Vida Real.** Público (GitHub lo muestra «Public» al 2026-11-28; este documento decía «Privado»). Aquí se hace push. Organización `Iglesia-Vida-Real` (transferido desde `rodobriones/Rock15.5` el 2026-10-21; la URL vieja redirige). Rama por defecto: `hotfix-18.1`. |
 | `upstream` | `https://github.com/SparkDevNetwork/Rock.git` | Rock oficial. Solo lectura, para comparar y traer hotfixes. |
 
 ---
@@ -88,6 +116,9 @@ que un checkout limpio de `hotfix-18.1` reproduce prod. Detalle en `docs/qr-cust
 ---
 
 ## 5. Qué rama usar para trabajar
+
+> **Desactualizado desde el 2026-11-27:** lo de abajo es de cuando prod corría la 18.1. Hoy se trabaja desde
+> `Test_Update_18.1_a_19.8.1` (o desde `hotfix-19.8.1` cuando se cree; ver la actualización 2026-11-28 arriba).
 
 ```powershell
 git switch hotfix-18.1
