@@ -12,8 +12,8 @@ menores sí procede); cero secretos en el repo.
 - **Desde el 2026-11-27 producción corre Rock 19.8.1** (ver `docs/HANDOFF/UPGRADE_19.8.1.md`). **Rama de trabajo y
   de producción: `Produccion_RockRMS_VidaReal_v19.8.1`** (decisión de Fredy Ramirez, 2026-11-30: todo lo propio va en esta
   rama). Tag del estado de prod: `vidareal-prod-20261127`. `hotfix-18.1` es la historia de la 18.1: no trabajar ni
-  desplegar desde ella (GitHub todavía la muestra por defecto: cambiarla lo hace un dueño de la organización, ver
-  `ESTADO_REPO.md`). `develop` es un espejo viejo de upstream: no usarla. Las demás ramas del remoto vienen del fork
+  desplegar desde ella. `Produccion_RockRMS_VidaReal_v19.8.1` es la rama por defecto en GitHub desde el 2026-11-30.
+  `develop` es un espejo viejo de upstream: no usarla. Las demás ramas del remoto vienen del fork
   de Rock: no tocarlas. Estado git y ramas: `docs/HANDOFF/ESTADO_REPO.md`.
 - El próximo upgrade crea su rama `Test_Update_19.8.1_a_<versión>` desde `Produccion_RockRMS_VidaReal_v19.8.1`.
 - El repo en GitHub es **público**. Lo privado (mapa del servidor, inventario de accesos) va en el paquete de handoff

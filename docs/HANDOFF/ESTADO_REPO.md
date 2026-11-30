@@ -5,7 +5,7 @@
 > documentados en `upgrade-19.8.1/CHECKLIST_PRODUCCION_19.8.1.md`). **`hotfix-18.1` quedó atrás**: no desplegar desde
 > ella ni hacer cambios ahí que vayan a prod hasta unir la rama del upgrade (paso F5 de la checklist, con aprobación).
 
-> **Actualización 2026-11-30 — `Produccion_RockRMS_VidaReal_v19.8.1` es la rama de producción y de trabajo (rama por defecto y privacidad: PENDIENTES de un dueño de la org).**
+> **Actualización 2026-11-30 — `Produccion_RockRMS_VidaReal_v19.8.1` es la rama de producción y de trabajo (rama por defecto en GitHub desde el 2026-11-30; privacidad PENDIENTE).**
 >
 > - Decisión de Fredy Ramirez: **todo lo propio va en `Produccion_RockRMS_VidaReal_v19.8.1`** (no se crean ramas nuevas de
 >   producción). Esa rama = lo que corre en prod + documentación. Las demás ramas del remoto vienen del fork de Rock y
@@ -14,14 +14,12 @@
 >   para que se entienda cuál es (la de producción: Rock RMS de Vida Real, versión 19.8.1). Mismo contenido e historia. En un clon
 >   viejo: `git fetch origin`, `git branch -m Test_Update_18.1_a_19.8.1 Produccion_RockRMS_VidaReal_v19.8.1` y
 >   `git branch -u origin/Produccion_RockRMS_VidaReal_v19.8.1`.
-> - **Falta hacerla la rama por defecto en GitHub**: la cuenta de Fredy Ramirez no tiene rol de administrador del repo
->   («You don't have access to repository options»). Lo hace un **dueño de la organización** (Settings → General →
->   Default branch) o le da a Fredy rol Admin sobre el repo. Mientras tanto, quien clone debe hacer
->   `git checkout Produccion_RockRMS_VidaReal_v19.8.1`.
+> - **Es la rama por defecto en GitHub desde el 2026-11-30** (la cambió Fredy Ramirez en Settings → General → Default
+>   branch, después de recibir permisos de administrador del repo). Un `git clone` ya sale en esta rama.
 > - **Pendiente: hacer el repo privado** (protege los desarrollos propios). Es fork público de `SparkDevNetwork/Rock` y
 >   GitHub no deja cambiar la visibilidad de un fork: primero hay que desligarlo («Leave fork network» en Danger Zone si
->   aparece, o pedirlo a GitHub Support) y después Settings → Danger Zone → Change visibility → Private. También lo
->   hace un dueño de la organización. Respaldo completo previo (todas las ramas y tags, `git bundle` verificado) del
+>   aparece, o pedirlo a GitHub Support) y después Settings → Danger Zone → Change visibility → Private. Requiere
+>   rol de administrador del repo. Respaldo completo previo (todas las ramas y tags, `git bundle` verificado) del
 >   2026-11-30, guardado en el paquete privado de handoff (fuera del repo).
 > - Tag **`vidareal-prod-20261127`** en `4a8d263dc4`: el código que corre en prod desde la ventana.
 > - `hotfix-18.1` (`81ed172522`, Rock 18.1) queda como historia; no se borró.
@@ -33,14 +31,13 @@
 >
 > | Ref | Commit | Qué es |
 > |---|---|---|
-> | `origin/Produccion_RockRMS_VidaReal_v19.8.1` | ver `git log` | **Rama de trabajo**: lo que corre en prod (kit `c190618011` + `RockWeb/Themes/VidAventuracheckin/Styles/.nocompile`, aplicado en prod esa noche) + documentación |
+> | `origin/Produccion_RockRMS_VidaReal_v19.8.1` | ver `git log` | **Rama por defecto y de trabajo**: lo que corre en prod (kit `c190618011` + `RockWeb/Themes/VidAventuracheckin/Styles/.nocompile`, aplicado en prod esa noche) + documentación |
 > | tag `vidareal-prod-20261127` | `4a8d263dc4` | El código que corre en prod desde la ventana del 2026-11-27 |
-> | `origin/hotfix-18.1` | `81ed172522` | Rock 18.1. **Sigue siendo la rama por defecto en GitHub**, pero quedó atrás (es ancestro de la rama del upgrade) |
+> | `origin/hotfix-18.1` | `81ed172522` | Rock 18.1, historia (fue la rama por defecto hasta el 2026-11-30) |
 > | tag `vidareal-prod-20261015` | `36fa46789a` | Último estado de prod con la 18.1 |
 >
-> **Riesgo mientras GitHub muestre `hotfix-18.1` por defecto:** quien cree una rama desde ahí parte de la 18.1 y pierde
-> el upgrade. Crear ramas desde `Produccion_RockRMS_VidaReal_v19.8.1`. No usar el botón «Compare & pull request» que abre un PR
-> contra `hotfix-18.1`.
+> **No usar el botón «Compare & pull request»** que GitHub ofrece tras un push: como el repo es un fork, puede proponer
+> el PR contra el repositorio oficial `SparkDevNetwork/Rock` (público).
 >
 > El repo en GitHub es **público** (visto 2026-11-28): nada de IPs, nombres de servidores, usuarios ni secretos. Lo
 > privado (mapa del servidor, inventario de accesos) va en el paquete de handoff `Handoff_VidaReal_2026-11-28`, que se

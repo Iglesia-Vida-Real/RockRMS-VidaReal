@@ -133,4 +133,4 @@ handoff):
   Uso del módulo QR. Ver `docs/HANDOFF/ESTADO_REPO.md` §4.
 - Último despliegue conocido: `docs/HANDOFF/DEPLOY_PRODUCCION.md` §8.
 - **2026-12-28** vence el certificado de `q.vidareal.tv`; **2027-08-05** el de Apple Wallet.
-- Repo en la organización `Iglesia-Vida-Real` (`Rock18.1`, transferido 2026-10-21); rama de prod `Produccion_RockRMS_VidaReal_v19.8.1` desde el 2026-11-27 (antes `hotfix-18.1`, que queda como historia de la 18.1). Al 2026-11-30 GitHub todavía muestra `hotfix-18.1` por defecto: al clonar, hacer `git checkout Produccion_RockRMS_VidaReal_v19.8.1`.
+- Repo en la organización `Iglesia-Vida-Real` (`Rock18.1`, transferido 2026-10-21); rama de prod `Produccion_RockRMS_VidaReal_v19.8.1` desde el 2026-11-27 (antes `hotfix-18.1`, que queda como historia de la 18.1). Es la rama por defecto en GitHub desde el 2026-11-30.
