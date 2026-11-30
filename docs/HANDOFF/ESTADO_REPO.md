@@ -5,10 +5,17 @@
 > documentados en `upgrade-19.8.1/CHECKLIST_PRODUCCION_19.8.1.md`). **`hotfix-18.1` quedó atrás**: no desplegar desde
 > ella ni hacer cambios ahí que vayan a prod hasta unir la rama del upgrade (paso F5 de la checklist, con aprobación).
 
-> **Actualización 2026-11-30 — HECHO: `hotfix-19.8.1` es la rama de producción y de trabajo.**
+> **Actualización 2026-11-30 — `hotfix-19.8.1` es la rama de producción y de trabajo (rama por defecto y privacidad: PENDIENTES de un dueño de la org).**
 >
-> - Rama **`hotfix-19.8.1`** creada desde `1b91aa80c1` (= prod + documentación) y pusheada; es la rama por defecto en
->   GitHub (cambiada por Fredy Ramirez el 2026-11-30 en Settings → General → Default branch).
+> - Rama **`hotfix-19.8.1`** creada desde `1b91aa80c1` (= prod + documentación) y pusheada. **Falta hacerla la rama
+>   por defecto en GitHub**: la cuenta de Fredy Ramirez no tiene rol de administrador del repo («You don't have access to
+>   repository options»). Lo hace un **dueño de la organización** (Settings → General → Default branch) o le da a Fredy
+>   rol Admin sobre el repo. Mientras tanto, quien clone debe hacer `git checkout hotfix-19.8.1`.
+> - **Pendiente: hacer el repo privado** (protege los desarrollos propios). Es fork público de `SparkDevNetwork/Rock` y
+>   GitHub no deja cambiar la visibilidad de un fork: primero hay que desligarlo («Leave fork network» en Danger Zone si
+>   aparece, o pedirlo a GitHub Support) y después Settings → Danger Zone → Change visibility → Private. También lo
+>   hace un dueño de la organización. Respaldo completo previo (317 ramas, 333 tags, `git bundle` verificado) hecho el
+>   2026-11-30 en la PC de desarrollo, fuera del repo.
 > - Tag **`vidareal-prod-20261127`** en `4a8d263dc4`: el código que corre en prod desde la ventana.
 > - `hotfix-18.1` (`81ed172522`, Rock 18.1) y `Test_Update_18.1_a_19.8.1` quedan como historia; no se borraron.
 > - Verificado: la rama trae todos los desarrollos propios (módulos del core, bloques Obsidian, los 8 plugins,

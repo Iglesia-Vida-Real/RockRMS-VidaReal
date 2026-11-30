@@ -10,7 +10,7 @@ menores sí procede); cero secretos en el repo.
 - **Rock RMS 19.8.1** desde el 2026-11-27, antes 18.1 (ASP.NET WebForms + bloques Obsidian Vue 3, .NET Framework 4.7.2, SQL Server)
   con módulos propios. La carpeta se llama `Rock15.5` por historia.
 - **Desde el 2026-11-27 producción corre Rock 19.8.1** (ver `docs/HANDOFF/UPGRADE_19.8.1.md`). **Rama de trabajo y
-  de producción: `hotfix-19.8.1`** (rama por defecto en GitHub desde el 2026-11-30). Tag del estado de prod:
+  de producción: `hotfix-19.8.1`** (debe quedar como rama por defecto en GitHub: al 2026-11-30 falta que lo cambie un dueño de la organización, ver `ESTADO_REPO.md`). Tag del estado de prod:
   `vidareal-prod-20261127`. `hotfix-18.1` y `Test_Update_18.1_a_19.8.1` quedan como historia: no trabajar ni
   desplegar desde ellas. `develop` es un espejo viejo de upstream: no usarla. Estado git y ramas:
   `docs/HANDOFF/ESTADO_REPO.md`.
