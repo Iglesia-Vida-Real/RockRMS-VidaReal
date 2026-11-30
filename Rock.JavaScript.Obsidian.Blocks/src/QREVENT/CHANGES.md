@@ -1223,7 +1223,7 @@ Contraparte de servidor: `Rock.Blocks/QREVENT/CHANGES.md`, ultima seccion.
 
 ## SundayServiceCapacityAdmin: servicios especiales de una sola fecha (2026-11-20)
 
-Rama `reservas-servicios-especiales` (sale de `hotfix-18.1`). **No desplegado.** Contraparte de
+Rama `reservas-servicios-especiales` (sale de `hotfix-18.1`). **En producción desde el 2026-11-27** (llegó con el upgrade a la 19.8.1; script en el paso C8 de la checklist). Contraparte de
 servidor y despliegue: `Rock.Blocks/QREVENT/CHANGES.md`, última sección. Guía para quien configura:
 `docs/qrevent/GUIA_RESERVAS_DOMINGOS.md`.
 

@@ -1,6 +1,6 @@
 # ONBOARDING — Puerta de entrada
 
-> Fork de **Rock RMS 18.1** de Iglesia Vida Real con módulos propios: Eventos/Boletería, Wallet
+> Fork de **Rock RMS 19.8.1** (desde el 2026-11-27; antes 18.1) de Iglesia Vida Real con módulos propios: Eventos/Boletería, Wallet
 > (Apple/Google), QR Generator, QREVENT (reservas dominicales y check-in QR), DAR (donaciones),
 > FamilyHub, DupDetect, Odoo FEL, Translator, gateways Epay/Cybersource y WhatsApp.
 >
@@ -33,7 +33,7 @@ handoff.
 ```powershell
 git clone https://github.com/Iglesia-Vida-Real/Rock18.1.git C:\repos\Rock18.1
 cd C:\repos\Rock15.5
-git checkout hotfix-18.1                                              # rama viva (NO develop)
+git checkout hotfix-19.8.1                                            # rama viva = prod (NO develop)
 powershell -ExecutionPolicy Bypass -File ".\Dev Tools\Build\check-prereqs.ps1"   # solo lectura
 Copy-Item RockWeb\web.ConnectionStrings.config.example RockWeb\web.ConnectionStrings.config   # y llenarlo
 # restaurar la BD de dev (copia de prod, pedirla a TI) y AISLARLA con Aislar_BD_Dev.sql (SETUP §4)
@@ -133,4 +133,4 @@ handoff):
   Uso del módulo QR. Ver `docs/HANDOFF/ESTADO_REPO.md` §4.
 - Último despliegue conocido: `docs/HANDOFF/DEPLOY_PRODUCCION.md` §8.
 - **2026-12-28** vence el certificado de `q.vidareal.tv`; **2027-08-05** el de Apple Wallet.
-- Repo en la organización `Iglesia-Vida-Real` (`Rock18.1`, transferido 2026-10-21); rama por defecto `hotfix-18.1`.
+- Repo en la organización `Iglesia-Vida-Real` (`Rock18.1`, transferido 2026-10-21); rama por defecto `hotfix-19.8.1` desde el 2026-11-30 (antes `hotfix-18.1`, que queda como historia de la 18.1).

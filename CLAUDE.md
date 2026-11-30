@@ -7,15 +7,14 @@ menores sí procede); cero secretos en el repo.
 
 ## Qué es
 
-- **Rock RMS 18.1** (ASP.NET WebForms + bloques Obsidian Vue 3, .NET Framework 4.7.2, SQL Server)
+- **Rock RMS 19.8.1** desde el 2026-11-27, antes 18.1 (ASP.NET WebForms + bloques Obsidian Vue 3, .NET Framework 4.7.2, SQL Server)
   con módulos propios. La carpeta se llama `Rock15.5` por historia.
-- **Desde el 2026-11-27 producción corre Rock 19.8.1**, desplegado desde la rama
-  **`Test_Update_18.1_a_19.8.1`** (ver `docs/HANDOFF/UPGRADE_19.8.1.md`). `hotfix-18.1` era la de producción hasta
-  esa fecha y queda atrás hasta que se una la rama del upgrade: no desplegar desde ella. `develop` es un espejo
-  viejo de upstream: no usarla. Estado git y ramas: `docs/HANDOFF/ESTADO_REPO.md`.
-- **Pendiente (2026-11-28):** la rama por defecto en GitHub sigue siendo `hotfix-18.1`. Plan aprobable: tag
-  `vidareal-prod-20261127` + rama `hotfix-19.8.1` como rama por defecto (ver `ESTADO_REPO.md`, actualización
-  2026-11-28). Hasta entonces, crear ramas nuevas desde `Test_Update_18.1_a_19.8.1`.
+- **Desde el 2026-11-27 producción corre Rock 19.8.1** (ver `docs/HANDOFF/UPGRADE_19.8.1.md`). **Rama de trabajo y
+  de producción: `hotfix-19.8.1`** (rama por defecto en GitHub desde el 2026-11-30). Tag del estado de prod:
+  `vidareal-prod-20261127`. `hotfix-18.1` y `Test_Update_18.1_a_19.8.1` quedan como historia: no trabajar ni
+  desplegar desde ellas. `develop` es un espejo viejo de upstream: no usarla. Estado git y ramas:
+  `docs/HANDOFF/ESTADO_REPO.md`.
+- El próximo upgrade crea su rama `Test_Update_19.8.1_a_<versión>` desde `hotfix-19.8.1`.
 - El repo en GitHub es **público**. Lo privado (mapa del servidor, inventario de accesos) va en el paquete de handoff
   `Handoff_VidaReal_2026-11-28`, fuera del repo.
 - Producción: `personas.vidareal.tv` (IIS en VM Windows) + BD `Rock18`. Dev local:

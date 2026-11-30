@@ -5,7 +5,19 @@
 > documentados en `upgrade-19.8.1/CHECKLIST_PRODUCCION_19.8.1.md`). **`hotfix-18.1` quedó atrás**: no desplegar desde
 > ella ni hacer cambios ahí que vayan a prod hasta unir la rama del upgrade (paso F5 de la checklist, con aprobación).
 
-> **Actualización 2026-11-28 — ramas para el próximo upgrade (PENDIENTE, se retoma el lunes 2026-11-30).**
+> **Actualización 2026-11-30 — HECHO: `hotfix-19.8.1` es la rama de producción y de trabajo.**
+>
+> - Rama **`hotfix-19.8.1`** creada desde `1b91aa80c1` (= prod + documentación) y pusheada; es la rama por defecto en
+>   GitHub (cambiada por Fredy Ramirez el 2026-11-30 en Settings → General → Default branch).
+> - Tag **`vidareal-prod-20261127`** en `4a8d263dc4`: el código que corre en prod desde la ventana.
+> - `hotfix-18.1` (`81ed172522`, Rock 18.1) y `Test_Update_18.1_a_19.8.1` quedan como historia; no se borraron.
+> - Verificado: la rama trae todos los desarrollos propios (módulos del core, bloques Obsidian, los 8 plugins,
+>   `Rock.WhatsApp`, webhooks, `RockWeb/Plugins`, tema del kiosco, reservas de servicios especiales, `Dev Tools`).
+>   Las únicas ramas remotas con commits propios fuera de ella son `hotfix-1.15.5` (histórica, ver §2).
+> - Trabajo nuevo: rama propia desde `hotfix-19.8.1` y PR hacia ella. Próximo upgrade:
+>   `Test_Update_19.8.1_a_<versión>` desde `hotfix-19.8.1`.
+>
+> Lo que sigue es la foto del 2026-11-28, antes de hacerlo (se conserva como registro).
 >
 > Estado verificado con `git fetch` el 2026-11-28:
 >
@@ -117,8 +129,8 @@ que un checkout limpio de `hotfix-18.1` reproduce prod. Detalle en `docs/qr-cust
 
 ## 5. Qué rama usar para trabajar
 
-> **Desactualizado desde el 2026-11-27:** lo de abajo es de cuando prod corría la 18.1. Hoy se trabaja desde
-> `Test_Update_18.1_a_19.8.1` (o desde `hotfix-19.8.1` cuando se cree; ver la actualización 2026-11-28 arriba).
+> **Desde el 2026-11-30 la rama es `hotfix-19.8.1`.** Lo de abajo es de cuando prod corría la 18.1: donde dice
+> `hotfix-18.1`, leer `hotfix-19.8.1`; para traer hotfixes oficiales, `upstream/hotfix-19.8` o el tag de la versión.
 
 ```powershell
 git switch hotfix-18.1

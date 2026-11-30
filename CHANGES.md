@@ -7,7 +7,7 @@
 Este repositorio es un **fork de [SparkDevNetwork/Rock](https://github.com/SparkDevNetwork/Rock/tree/hotfix-18.1)** en su rama `hotfix-18.1`, adaptado para **VidaReal** — una iglesia latinoamericana que opera su plataforma digital en español (vidareal.tv).
 
 - **Upstream original:** https://github.com/SparkDevNetwork/Rock/tree/hotfix-18.1
-- **Rama de trabajo:** `hotfix-18.1`
+- **Rama de trabajo:** `hotfix-19.8.1` desde el 2026-11-30 (Rock 19.8.1 en prod desde el 2026-11-27). Hasta entonces fue `hotfix-18.1`; este archivo describe los cambios contra la 18.1 y sigue valiendo como lista de lo propio. Las cabeceras «Rama: hotfix-18.1» de los `CHANGES.md` por carpeta son históricas.
 - **Inicio de personalizaciones:** commit `ca2ca0ec94` — "Bloques nuevos" (10 de febrero de 2026)
 - **Ultimo commit de VidaReal:** `81d2622dbc` — "Eventos y Modulo de QRS" (6 de octubre de 2026)
 - **Commiteado en `36fa46789a` (2026-10-15):** el filtro por código del panel de Uso del módulo QR (5 archivos: `Rock.Blocks/Qr/QrMetrics.cs`, `Rock.ViewModels/Blocks/Qr/QrMetrics/QrMetricsBags.cs`, `src/Qr/QrMetrics/types.partial.ts`, `src/Qr/qrMetrics.obs`, `src/Qr/qrCodeList.obs`) — ver `docs/qr-custom/DEPLOY.md` §G — **ya en producción, commiteado en `36fa46789a`** — más esta actualización de documentación.
