@@ -171,7 +171,7 @@ van dentro del kit, en `herramientas\`.
 
 ## 6. Pendientes que conviene resolver antes del próximo upgrade
 
-- **Rama de producción en GitHub:** todo lo propio está en `Produccion_RockRMS_VidaReal_v19.8.1` (tag `vidareal-prod-20261127` = lo que corre en prod). Es la rama por defecto en GitHub desde el 2026-11-30. **Falta** hacer el repo privado (es fork; ver `ESTADO_REPO.md`).
+- **Rama de producción en GitHub:** todo lo propio está en `Produccion_RockRMS_VidaReal_v19.8.1` (tag `vidareal-prod-20261127` = lo que corre en prod). Es la rama por defecto en GitHub desde el 2026-11-30. El repo sigue **público**: GitHub no deja hacer privado un fork de más de 1 GB sin pedirlo a soporte (ver `ESTADO_REPO.md`).
 - **Accesos no transferidos**: VM SQL, login sysadmin, Azure (sin ellos no se pueden usar los respaldos automáticos).
 - **Mover el código propio del core a plugins** (recomendación de `CAMBIOS_VS_UPSTREAM.md`): cada upgrade sería mucho
   más corto.

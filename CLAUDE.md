@@ -16,8 +16,9 @@ menores sí procede); cero secretos en el repo.
   `develop` es un espejo viejo de upstream: no usarla. Las demás ramas del remoto vienen del fork
   de Rock: no tocarlas. Estado git y ramas: `docs/HANDOFF/ESTADO_REPO.md`.
 - El próximo upgrade crea su rama `Test_Update_19.8.1_a_<versión>` desde `Produccion_RockRMS_VidaReal_v19.8.1`.
-- El repo en GitHub es **público**. Lo privado (mapa del servidor, inventario de accesos) va en el paquete de handoff
-  `Handoff_VidaReal_2026-11-28`, fuera del repo.
+- El repo en GitHub (`Iglesia-Vida-Real/RockRMS-VidaReal`) es **público** y se queda así (es fork de Rock de más de
+  1 GB: GitHub no deja hacerlo privado sin soporte; ver `ESTADO_REPO.md`). Lo privado (mapa del servidor, inventario
+  de accesos) va en el paquete de handoff `Handoff_VidaReal_2026-11-28`, fuera del repo.
 - Producción: `personas.vidareal.tv` (IIS en VM Windows) + BD `Rock18`. Dev local:
   `http://localhost:6229` (IIS Express) + copia de `Rock18`.
 

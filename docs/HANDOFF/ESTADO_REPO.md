@@ -5,7 +5,7 @@
 > documentados en `upgrade-19.8.1/CHECKLIST_PRODUCCION_19.8.1.md`). **`hotfix-18.1` quedó atrás**: no desplegar desde
 > ella ni hacer cambios ahí que vayan a prod hasta unir la rama del upgrade (paso F5 de la checklist, con aprobación).
 
-> **Actualización 2026-11-30 — `Produccion_RockRMS_VidaReal_v19.8.1` es la rama de producción y de trabajo (rama por defecto en GitHub desde el 2026-11-30; privacidad PENDIENTE).**
+> **Actualización 2026-11-30 — `Produccion_RockRMS_VidaReal_v19.8.1` es la rama de producción y de trabajo (rama por defecto en GitHub desde el 2026-11-30; el repo sigue público).**
 >
 > - Decisión de Fredy Ramirez: **todo lo propio va en `Produccion_RockRMS_VidaReal_v19.8.1`** (no se crean ramas nuevas de
 >   producción). Esa rama = lo que corre en prod + documentación. Las demás ramas del remoto vienen del fork de Rock y
@@ -16,11 +16,13 @@
 >   `git branch -u origin/Produccion_RockRMS_VidaReal_v19.8.1`.
 > - **Es la rama por defecto en GitHub desde el 2026-11-30** (la cambió Fredy Ramirez en Settings → General → Default
 >   branch, después de recibir permisos de administrador del repo). Un `git clone` ya sale en esta rama.
-> - **Pendiente: hacer el repo privado** (protege los desarrollos propios). Es fork público de `SparkDevNetwork/Rock` y
->   GitHub no deja cambiar la visibilidad de un fork: primero hay que desligarlo («Leave fork network» en Danger Zone si
->   aparece, o pedirlo a GitHub Support) y después Settings → Danger Zone → Change visibility → Private. Requiere
->   rol de administrador del repo. Respaldo completo previo (todas las ramas y tags, `git bundle` verificado) del
->   2026-11-30, guardado en el paquete privado de handoff (fuera del repo).
+> - **El repo se queda público (decisión de Fredy Ramirez, 2026-11-30).** Se intentó hacerlo privado: GitHub no deja
+>   cambiar la visibilidad de un fork («For security reasons, you cannot change the visibility of a fork») y el botón
+>   «Leave fork network» está deshabilitado porque el repo pesa más de 1 GB («Can't detach forks larger than 1 GB»).
+>   Las dos salidas son pedir a GitHub Support que lo desligue (un dueño de la organización; se conserva todo) o crear
+>   un repo privado nuevo y pasarle todo. Se decidió no hacer ninguna por ahora. **Consecuencia: nunca subir
+>   secretos, datos de miembros, IPs, nombres de servidores ni usuarios**; lo privado va en el paquete de handoff.
+>   Respaldo completo del repo (todas las ramas y tags, `git bundle` verificado) del 2026-11-30 en ese paquete.
 > - Tag **`vidareal-prod-20261127`** en `4a8d263dc4`: el código que corre en prod desde la ventana.
 > - `hotfix-18.1` (`81ed172522`, Rock 18.1) queda como historia; no se borró.
 > - Verificado: la rama trae todos los desarrollos propios (módulos del core, bloques Obsidian, los 8 plugins,
@@ -137,7 +139,7 @@ git switch -c feature/<tema>      # recomendado: ramas cortas y merge a hotfix-1
 ```
 
 - Producción se compila desde `hotfix-18.1`.
-- No se hace merge hacia upstream (es un fork privado).
+- No se hace merge hacia upstream: nunca abrir un PR hacia `SparkDevNetwork/Rock` (el repo es un fork público).
 - Para traer un hotfix oficial de Rock: `git fetch upstream` y `git merge upstream/hotfix-18.1`
   (o el tag de la versión), resolviendo conflictos en los archivos core que tocamos (lista en
   `CHANGES.md` raíz). Ojo con los parches core documentados: `AddressControl` /
