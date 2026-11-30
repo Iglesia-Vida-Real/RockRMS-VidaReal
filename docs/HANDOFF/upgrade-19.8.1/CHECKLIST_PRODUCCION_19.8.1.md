@@ -1,7 +1,7 @@
 # Checklist de producción — upgrade Rock 18.1 → 19.8.1
 
 **Responsable y aprobador:** Fredy Ramirez (desde el 2026-11-23 es el único responsable del sistema).
-**Fecha objetivo:** 2026-11-24 (martes). **Rama:** `RockRMS_VidaReal_v19.8.1`. **Kit:** `kit_19.8.1_2026-11-23\`
+**Fecha objetivo:** 2026-11-24 (martes). **Rama:** `Produccion_RockRMS_VidaReal_v19.8.1`. **Kit:** `kit_19.8.1_2026-11-23\`
 (fuera del repo; LEEME y MANIFIESTO_SHA256 dentro).
 
 Este documento es el **orden de trabajo** del día. El detalle técnico de cada paso está en
@@ -571,5 +571,5 @@ externo de las 12:39 es una segunda red, pero requiere el acceso a Azure que no 
      páginas muestran «Error Loading Block» y deja un error en el log en cada arranque. No afecta a Dar ni a pagos
      reales y hoy no puede ejecutar nada. Limpieza opcional futura: borrar las páginas 850/851 (o sus bloques),
      mover los 2 archivos a un respaldo y borrar el BlockType 844.
-5. F5: unir la rama `RockRMS_VidaReal_v19.8.1` a la de producción (aprobación de Fredy) y conservar los respaldos
+5. F5: unir la rama `Produccion_RockRMS_VidaReal_v19.8.1` a la de producción (aprobación de Fredy) y conservar los respaldos
    del día (`Rock18_antes_19.8.1.bak` en el servidor SQL y `C:\deploy-backup\upgrade-19.8.1\`) al menos un mes.

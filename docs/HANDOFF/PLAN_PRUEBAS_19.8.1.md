@@ -193,7 +193,7 @@ flujo en dos sitios a la vez, con la misma BD de origen (bacpac de prod del 18-n
 | | 18.1 (referencia = prod hoy) | 19.8.1 (upgrade) |
 |---|---|---|
 | URL | `http://localhost:6230` | `http://localhost:6229` |
-| Código | worktree `Documents\GitHub\Rock18Base-wt` (commit de `hotfix-18.1`, desacoplado) | rama `RockRMS_VidaReal_v19.8.1` |
+| Código | worktree `Documents\GitHub\Rock18Base-wt` (commit de `hotfix-18.1`, desacoplado) | rama `Produccion_RockRMS_VidaReal_v19.8.1` |
 | BD | `Rock18Base` (bacpac, aislada, sin migrar) | `Rock19Test` (bacpac, aislada, migrada) |
 | «Impresora» | `127.0.0.1:9100` | `127.0.0.1:9101` |
 

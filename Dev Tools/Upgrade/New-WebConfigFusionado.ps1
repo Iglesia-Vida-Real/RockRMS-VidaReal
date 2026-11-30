@@ -26,7 +26,7 @@
     El web.config actual de producción (18.1). Solo se lee.
 
 .PARAMETER WebConfig19
-    Plantilla de la 19: RockWeb/web.config del repo en la rama RockRMS_VidaReal_v19.8.1 (viene en el kit como
+    Plantilla de la 19: RockWeb/web.config del repo en la rama Produccion_RockRMS_VidaReal_v19.8.1 (viene en el kit como
     web.config.19-plantilla).
 
 .PARAMETER WebConfig181

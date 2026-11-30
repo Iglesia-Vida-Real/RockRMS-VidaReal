@@ -26,7 +26,7 @@ PersonAlias, RealTime, metricas, ventana de 10 min) y `ab11c9d250` (2026-09-24: 
 | Fix de deadlock del check-in (`sp_SundayServiceCheckIn`) + guardado de QR en iOS/WebView | **En producción** (confirmado por Rodolfo, 2026-10-15). |
 | «Bienvenido» RealTime | **PENDIENTE (2026-10-15):** sigue sin verse funcionar con un escaneo real (revisar `/rock-rt` desde el WebView). |
 | Correos duplicados por doble clic y cancelacion de reserva ya escaneada | **PENDIENTE de decision de negocio** (ver «Hallazgos abiertos»). |
-| **Servicios especiales de una sola fecha** desde Configuración Domingos (2026-11-20) | **Rama `reservas-servicios-especiales`** (sale de `hotfix-18.1`). **En producción desde el 2026-11-27**: llegó con el upgrade a la 19.8.1 (código en `RockRMS_VidaReal_v19.8.1`; columnas con el paso C8 de la checklist). Ver la última sección. |
+| **Servicios especiales de una sola fecha** desde Configuración Domingos (2026-11-20) | **Rama `reservas-servicios-especiales`** (sale de `hotfix-18.1`). **En producción desde el 2026-11-27**: llegó con el upgrade a la 19.8.1 (código en `Produccion_RockRMS_VidaReal_v19.8.1`; columnas con el paso C8 de la checklist). Ver la última sección. |
 
 **Ojo al redesplegar:** el `Rock.Blocks.dll` de hoy se compila del mismo arbol que Eventos §9.40 y
 el modulo QR (incluido su filtro de Uso, commiteado en `36fa46789a`, ya en `hotfix-18.1`). El kit de
@@ -838,7 +838,7 @@ de su atributo `AllowedScheduleIds`. Un horario especial exigía crear el Schedu
 agregarlo a los atributos de los bloques 862 y 863 y generar el slot con un rango de un día.
 
 **Rama:** `reservas-servicios-especiales`, sale de `hotfix-18.1` (`81ed172522`). El código de QREVENT
-es idéntico en `hotfix-18.1` y en la rama de la 19 (`RockRMS_VidaReal_v19.8.1`), así que el mismo
+es idéntico en `hotfix-18.1` y en la rama de la 19 (`Produccion_RockRMS_VidaReal_v19.8.1`), así que el mismo
 cambio aplica en las dos (verificado: el parche se aplica limpio y compila contra 19.8.1, ver abajo).
 
 ### Cómo funciona
@@ -889,7 +889,7 @@ cambio aplica en las dos (verificado: el parche se aplica limpio y compila contr
   Schedule), Schedule 62 con `EffectiveStartDate/EndDate` = 2026-11-20, slot 557 (400, ReservedCount 1),
   reserva `Status = 3`. `ExceptionLog`: solo el ruido de arranque conocido y el correo de confirmación
   que no sale (SMTP aislado en `localhost:25`).
-- **Contra la 19 (sin tocar la carpeta de la 19):** worktree temporal de `RockRMS_VidaReal_v19.8.1`
+- **Contra la 19 (sin tocar la carpeta de la 19):** worktree temporal de `Produccion_RockRMS_VidaReal_v19.8.1`
   (`7fbc965239`) con los artefactos de compilación copiados; `git apply --check` limpio; `Rock.Blocks`
   compila **0 errores** contra `Rock.dll` 19.8.1 sin advertencias en QREVENT; tipos del `.obs` sin
   errores contra el framework de la 19; en `Rock19Test` existen todas las columnas usadas (`Category`,
@@ -907,7 +907,7 @@ cambio aplica en las dos (verificado: el parche se aplica limpio y compila contr
 - Copiar la DLL reinicia el sitio (primera carga 2+ min): hacerlo fuera de horario de reservas.
 - Smoke test en prod: crear un especial de prueba para hoy, ver que aparece en la app, desactivarlo
   (sin reservas) y confirmar que desaparece.
-- **Llevar a la 19:** cherry-pick del commit de esta rama sobre `RockRMS_VidaReal_v19.8.1` (se aplica
+- **Llevar a la 19:** cherry-pick del commit de esta rama sobre `Produccion_RockRMS_VidaReal_v19.8.1` (se aplica
   limpio), recompilar y probar en 6229. Pendiente de aprobación.
 
 ## Ajustes por cupo: horario de la puerta, visibilidad en la app y validación por reserva (2026-11-20 / 2026-11-23)

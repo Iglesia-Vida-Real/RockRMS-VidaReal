@@ -16,7 +16,7 @@ procedimiento «ideal» de largo plazo (Rock limpio + mover lo propio a plugins)
 | Fase | Qué | Dónde | Cuándo |
 |---|---|---|---|
 | 1. BD de prueba | Copia de la BD de prod (`.bacpac`) restaurada en local (`Rock19Test`, `Rock18Base`) y **aislada** (transportes, gateways en modo prueba, jobs: `Dev Tools/Sql/Aislar_BD_Dev.sql`) | PC de desarrollo | 19-nov |
-| 2. Merge | Rama `RockRMS_VidaReal_v19.8.1` = `hotfix-18.1` + tag upstream `19.8.1` (merge de 3 vías; conflictos resueltos archivo por archivo) | repo | 19-nov |
+| 2. Merge | Rama `Produccion_RockRMS_VidaReal_v19.8.1` = `hotfix-18.1` + tag upstream `19.8.1` (merge de 3 vías; conflictos resueltos archivo por archivo) | repo | 19-nov |
 | 3. Build y arranque | `build-all.ps1 -FullObsidian`; Rock corre las migraciones solo al arrancar (~2 min) | local, sitio 6229 | 19-nov |
 | 4. Pruebas | `PLAN_PRUEBAS_19.8.1.md` C1–C20 comparando 18.1 (sitio 6230) y 19 (6229) lado a lado; jobs post-actualización ensayados; pagos con gateway de prueba | local | 19 al 24-nov |
 | 5. Kit | `New-KitUpgrade.ps1`: copia lo que va a prod + manifiesto SHA256 + lista de retiro + `herramientas\` | fuera del repo | 23-nov |
@@ -171,7 +171,7 @@ van dentro del kit, en `herramientas\`.
 
 ## 6. Pendientes que conviene resolver antes del próximo upgrade
 
-- **Rama de producción en GitHub:** todo lo propio está en `RockRMS_VidaReal_v19.8.1` (tag `vidareal-prod-20261127` = lo que corre en prod). **Falta** que un dueño de la organización la ponga como rama por defecto y que el repo pase a privado (es fork; ver `ESTADO_REPO.md`).
+- **Rama de producción en GitHub:** todo lo propio está en `Produccion_RockRMS_VidaReal_v19.8.1` (tag `vidareal-prod-20261127` = lo que corre en prod). **Falta** que un dueño de la organización la ponga como rama por defecto y que el repo pase a privado (es fork; ver `ESTADO_REPO.md`).
 - **Accesos no transferidos**: VM SQL, login sysadmin, Azure (sin ellos no se pueden usar los respaldos automáticos).
 - **Mover el código propio del core a plugins** (recomendación de `CAMBIOS_VS_UPSTREAM.md`): cada upgrade sería mucho
   más corto.
