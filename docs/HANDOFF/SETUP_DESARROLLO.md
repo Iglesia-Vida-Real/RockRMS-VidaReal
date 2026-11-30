@@ -168,16 +168,27 @@ Quedan sin paquetes:
   `SignalR`, `QRCoder`, `Ical`, `Optimization`, `ILogger`…).
 
 Además `RockWeb.metaproj` necesita las DLLs de terceros (§3) y `com.vidareal.Translator.dll`, que
-`build-all.ps1` compila **después** de `Rock.sln`. Orden verificado el 2026-10-26:
+`build-all.ps1` compila **después** de `Rock.sln`. Orden verificado el 2026-10-26 (18.1) y el 2026-11-30 con Rock
+19.8.1 (clon limpio de `Test_Update_18.1_a_19.8.1` desde GitHub: `BUILD OK`, core + 8 plugins + bundles Obsidian):
 
 ```powershell
 $msbuild = "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\amd64\MSBuild.exe"
+#   (con VS 2022: "C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\amd64\MSBuild.exe")
 # 1. Paquetes packages.config de los proyectos (crea la carpeta packages\)
 & $msbuild Rock.sln -t:restore -p:RestorePackagesConfig=true -nologo -v:m
 # 2. Paquetes del sitio web (nuget.exe no viene con VS)
 Invoke-WebRequest https://dist.nuget.org/win-x86-commandline/latest/nuget.exe -OutFile "$env:TEMP\nuget.exe"
 & "$env:TEMP\nuget.exe" restore RockWeb\packages.config -PackagesDirectory packages
-# 3. Copiar las 10 DLLs de terceros del zip de traspaso (dll-terceros\RockWeb-Bin\) a
+# 2b. (Rock 19) Copiar a RockWeb\Bin las DLLs que apuntan los .refresh. Sin esto, RockWeb.metaproj no copia
+#     Ical.Net (es netstandard2.0: aviso MSB3268) y App_Code falla con CS0246 'Ical' en
+#     GetPersonGroupScheduleFeed.cs. Visual Studio lo hace solo; MSBuild por línea de comandos, no.
+Get-ChildItem RockWeb\Bin\*.refresh | ForEach-Object {
+    $dest = Join-Path RockWeb\Bin $_.BaseName
+    $src  = Join-Path RockWeb ((Get-Content $_.FullName -Raw).Trim())
+    if (-not (Test-Path $dest) -and (Test-Path $src)) { Copy-Item $src $dest }
+}
+#     (Microsoft.Extensions.Primitives.refresh viene mal nombrado desde upstream; su DLL la deja el build. Ignorarlo.)
+# 3. Copiar las 10 DLLs de terceros del paquete de handoff (dll-terceros\RockWeb-Bin\) a
 #    RockWeb\Bin y verificarlas contra SHA256SUMS.txt
 # 4. Build: el primero falla en RockWeb.metaproj (falta el Translator) pero deja Rock.dll en Bin
 .\"Dev Tools\Build\build-all.ps1"
@@ -424,7 +435,7 @@ La primera petición tardó **4 min 6 s** y cargó el login. Resultado:
 Windows 11 Home, VS Community 2026 18.11 (MSBuild 18.11.1), .NET SDK 10.0.403, Node 24.22.1 /
 npm 11.19.1, SQL Server 2022 Developer.
 
-- Clon limpio de `hotfix-18.1` (Rock 18.1): build completo OK **solo** siguiendo §6.0. Sin ese paso falla. Con `Test_Update_18.1_a_19.8.1` el build del kit se hizo en el repo de trabajo, no desde un clon limpio.
+- Clon limpio de `hotfix-18.1` (Rock 18.1): build completo OK **solo** siguiendo §6.0. Sin ese paso falla. Clon limpio de `Test_Update_18.1_a_19.8.1` (Rock 19.8.1), 2026-11-30: `BUILD OK` siguiendo §6.0 **con el paso 2b**; sin él falla `App_Code` por `Ical`. En esa prueba los paquetes del sitio se copiaron del `packages` de otra copia en lugar de bajarlos con `nuget.exe`.
 - Los builds sumaron unos 4 min, sin contar el primero (que incluye `npm install` y restore).
 - BD: `.bacpac` de prod importado con `SqlPackage` en 3 min 52 s; aislada con
   `Enable_LocalhostDevTesting.sql` + `Aislar_BD_Dev.sql`.
