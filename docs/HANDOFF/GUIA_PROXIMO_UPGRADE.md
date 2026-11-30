@@ -171,7 +171,7 @@ van dentro del kit, en `herramientas\`.
 
 ## 6. Pendientes que conviene resolver antes del próximo upgrade
 
-- **Rama de producción en GitHub:** `hotfix-19.8.1` creada el 2026-11-30 con tag `vidareal-prod-20261127`. **Falta** que un dueño de la organización la ponga como rama por defecto y que el repo pase a privado (es fork; ver `ESTADO_REPO.md`).
+- **Rama de producción en GitHub:** todo lo propio está en `Test_Update_18.1_a_19.8.1` (tag `vidareal-prod-20261127` = lo que corre en prod). **Falta** que un dueño de la organización la ponga como rama por defecto y que el repo pase a privado (es fork; ver `ESTADO_REPO.md`).
 - **Accesos no transferidos**: VM SQL, login sysadmin, Azure (sin ellos no se pueden usar los respaldos automáticos).
 - **Mover el código propio del core a plugins** (recomendación de `CAMBIOS_VS_UPSTREAM.md`): cada upgrade sería mucho
   más corto.

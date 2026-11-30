@@ -5,48 +5,38 @@
 > documentados en `upgrade-19.8.1/CHECKLIST_PRODUCCION_19.8.1.md`). **`hotfix-18.1` quedó atrás**: no desplegar desde
 > ella ni hacer cambios ahí que vayan a prod hasta unir la rama del upgrade (paso F5 de la checklist, con aprobación).
 
-> **Actualización 2026-11-30 — `hotfix-19.8.1` es la rama de producción y de trabajo (rama por defecto y privacidad: PENDIENTES de un dueño de la org).**
+> **Actualización 2026-11-30 — `Test_Update_18.1_a_19.8.1` es la rama de producción y de trabajo (rama por defecto y privacidad: PENDIENTES de un dueño de la org).**
 >
-> - Rama **`hotfix-19.8.1`** creada desde `1b91aa80c1` (= prod + documentación) y pusheada. **Falta hacerla la rama
->   por defecto en GitHub**: la cuenta de Fredy Ramirez no tiene rol de administrador del repo («You don't have access to
->   repository options»). Lo hace un **dueño de la organización** (Settings → General → Default branch) o le da a Fredy
->   rol Admin sobre el repo. Mientras tanto, quien clone debe hacer `git checkout hotfix-19.8.1`.
+> - Decisión de Fredy Ramirez: **todo lo propio va en `Test_Update_18.1_a_19.8.1`** (no se crean ramas nuevas de
+>   producción). Esa rama = lo que corre en prod + documentación. Las demás ramas del remoto vienen del fork de Rock y
+>   **no se tocan**.
+> - **Falta hacerla la rama por defecto en GitHub**: la cuenta de Fredy Ramirez no tiene rol de administrador del repo
+>   («You don't have access to repository options»). Lo hace un **dueño de la organización** (Settings → General →
+>   Default branch) o le da a Fredy rol Admin sobre el repo. Mientras tanto, quien clone debe hacer
+>   `git checkout Test_Update_18.1_a_19.8.1`.
 > - **Pendiente: hacer el repo privado** (protege los desarrollos propios). Es fork público de `SparkDevNetwork/Rock` y
 >   GitHub no deja cambiar la visibilidad de un fork: primero hay que desligarlo («Leave fork network» en Danger Zone si
 >   aparece, o pedirlo a GitHub Support) y después Settings → Danger Zone → Change visibility → Private. También lo
->   hace un dueño de la organización. Respaldo completo previo (317 ramas, 333 tags, `git bundle` verificado) hecho el
->   2026-11-30 en la PC de desarrollo, fuera del repo.
+>   hace un dueño de la organización. Respaldo completo previo (todas las ramas y tags, `git bundle` verificado) del
+>   2026-11-30, guardado en el paquete privado de handoff (fuera del repo).
 > - Tag **`vidareal-prod-20261127`** en `4a8d263dc4`: el código que corre en prod desde la ventana.
-> - `hotfix-18.1` (`81ed172522`, Rock 18.1) y `Test_Update_18.1_a_19.8.1` quedan como historia; no se borraron.
+> - `hotfix-18.1` (`81ed172522`, Rock 18.1) queda como historia; no se borró.
 > - Verificado: la rama trae todos los desarrollos propios (módulos del core, bloques Obsidian, los 8 plugins,
 >   `Rock.WhatsApp`, webhooks, `RockWeb/Plugins`, tema del kiosco, reservas de servicios especiales, `Dev Tools`).
 >   Las únicas ramas remotas con commits propios fuera de ella son `hotfix-1.15.5` (histórica, ver §2).
-> - Trabajo nuevo: rama propia desde `hotfix-19.8.1` y PR hacia ella. Próximo upgrade:
->   `Test_Update_19.8.1_a_<versión>` desde `hotfix-19.8.1`.
->
-> Lo que sigue es la foto del 2026-11-28, antes de hacerlo (se conserva como registro).
->
-> Estado verificado con `git fetch` el 2026-11-28:
+> - Trabajo nuevo: rama propia desde `Test_Update_18.1_a_19.8.1` y PR hacia ella. Próximo upgrade:
+>   `Test_Update_19.8.1_a_<versión>` desde `Test_Update_18.1_a_19.8.1`.
 >
 > | Ref | Commit | Qué es |
 > |---|---|---|
-> | `origin/Test_Update_18.1_a_19.8.1` | `4a8d263dc4` | **Lo que corre en prod**: kit `c190618011` + `RockWeb/Themes/VidAventuracheckin/Styles/.nocompile` (aplicado en prod esa noche) + solo documentación. Local = origin (nada sin push) |
-> | `origin/hotfix-18.1` | `81ed172522` | Rock 18.1. **Sigue siendo la rama por defecto en GitHub**, pero quedó atrás. Es ancestro de la rama del upgrade (unirla sería fast-forward, sin conflictos; 3,064 commits) |
+> | `origin/Test_Update_18.1_a_19.8.1` | ver `git log` | **Rama de trabajo**: lo que corre en prod (kit `c190618011` + `RockWeb/Themes/VidAventuracheckin/Styles/.nocompile`, aplicado en prod esa noche) + documentación |
+> | tag `vidareal-prod-20261127` | `4a8d263dc4` | El código que corre en prod desde la ventana del 2026-11-27 |
+> | `origin/hotfix-18.1` | `81ed172522` | Rock 18.1. **Sigue siendo la rama por defecto en GitHub**, pero quedó atrás (es ancestro de la rama del upgrade) |
 > | tag `vidareal-prod-20261015` | `36fa46789a` | Último estado de prod con la 18.1 |
 >
-> **Riesgo:** quien cree una rama desde la rama por defecto de GitHub hoy parte de la 18.1 y pierde el upgrade.
-> **Mientras no se haga lo de abajo, crear ramas desde `Test_Update_18.1_a_19.8.1`.**
->
-> Plan propuesto (requiere aprobación de Fredy Ramirez; nada de esto toca prod, que se despliega a mano):
-> 1. Tag `vidareal-prod-20261127` en `4a8d263dc4` (convención de `CAMBIOS_VS_UPSTREAM.md` § «Cómo actualizar»).
-> 2. Rama **`hotfix-19.8.1`** desde ese commit como nueva rama de prod. Alternativa: fast-forward de `hotfix-18.1`
->    (funciona, pero el nombre diría 18.1 con la 19 adentro).
-> 3. En GitHub, Settings → General → Default branch → `hotfix-19.8.1` (lo hace el titular del repo).
-> 4. Actualizar este archivo, `CLAUDE.md`, `ONBOARDING.md` y `GUIA_PROXIMO_UPGRADE.md` con la rama nueva.
-> 5. No borrar `hotfix-18.1` ni `Test_Update_18.1_a_19.8.1` (historia). El próximo upgrade crea
->    `Test_Update_19.8.1_a_<versión>` desde `hotfix-19.8.1`.
->
-> No usar el botón «Compare & pull request» del aviso de GitHub: abre un PR contra `hotfix-18.1`.
+> **Riesgo mientras GitHub muestre `hotfix-18.1` por defecto:** quien cree una rama desde ahí parte de la 18.1 y pierde
+> el upgrade. Crear ramas desde `Test_Update_18.1_a_19.8.1`. No usar el botón «Compare & pull request» que abre un PR
+> contra `hotfix-18.1`.
 >
 > El repo en GitHub es **público** (visto 2026-11-28): nada de IPs, nombres de servidores, usuarios ni secretos. Lo
 > privado (mapa del servidor, inventario de accesos) va en el paquete de handoff `Handoff_VidaReal_2026-11-28`, que se
@@ -136,8 +126,8 @@ que un checkout limpio de `hotfix-18.1` reproduce prod. Detalle en `docs/qr-cust
 
 ## 5. Qué rama usar para trabajar
 
-> **Desde el 2026-11-30 la rama es `hotfix-19.8.1`.** Lo de abajo es de cuando prod corría la 18.1: donde dice
-> `hotfix-18.1`, leer `hotfix-19.8.1`; para traer hotfixes oficiales, `upstream/hotfix-19.8` o el tag de la versión.
+> **Desde el 2026-11-27 la rama es `Test_Update_18.1_a_19.8.1`.** Lo de abajo es de cuando prod corría la 18.1: donde dice
+> `hotfix-18.1`, leer `Test_Update_18.1_a_19.8.1`; para traer hotfixes oficiales, `upstream/hotfix-19.8` o el tag de la versión.
 
 ```powershell
 git switch hotfix-18.1

@@ -26,7 +26,7 @@ PersonAlias, RealTime, metricas, ventana de 10 min) y `ab11c9d250` (2026-09-24: 
 | Fix de deadlock del check-in (`sp_SundayServiceCheckIn`) + guardado de QR en iOS/WebView | **En producción** (confirmado por Rodolfo, 2026-10-15). |
 | «Bienvenido» RealTime | **PENDIENTE (2026-10-15):** sigue sin verse funcionar con un escaneo real (revisar `/rock-rt` desde el WebView). |
 | Correos duplicados por doble clic y cancelacion de reserva ya escaneada | **PENDIENTE de decision de negocio** (ver «Hallazgos abiertos»). |
-| **Servicios especiales de una sola fecha** desde Configuración Domingos (2026-11-20) | **Rama `reservas-servicios-especiales`** (sale de `hotfix-18.1`). **En producción desde el 2026-11-27**: llegó con el upgrade a la 19.8.1 (código en `Test_Update_18.1_a_19.8.1` y `hotfix-19.8.1`; columnas con el paso C8 de la checklist). Ver la última sección. |
+| **Servicios especiales de una sola fecha** desde Configuración Domingos (2026-11-20) | **Rama `reservas-servicios-especiales`** (sale de `hotfix-18.1`). **En producción desde el 2026-11-27**: llegó con el upgrade a la 19.8.1 (código en `Test_Update_18.1_a_19.8.1`; columnas con el paso C8 de la checklist). Ver la última sección. |
 
 **Ojo al redesplegar:** el `Rock.Blocks.dll` de hoy se compila del mismo arbol que Eventos §9.40 y
 el modulo QR (incluido su filtro de Uso, commiteado en `36fa46789a`, ya en `hotfix-18.1`). El kit de

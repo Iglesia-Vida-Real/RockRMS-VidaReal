@@ -51,7 +51,7 @@ también funcionan (ver §8: npm 11 reescribe los `package-lock.json`).
 ```powershell
 git clone https://github.com/Iglesia-Vida-Real/Rock18.1.git C:\repos\Rock18.1
 cd C:\repos\Rock15.5
-git checkout hotfix-19.8.1        # rama de trabajo (NO develop; ver ESTADO_REPO.md)
+git checkout Test_Update_18.1_a_19.8.1        # rama de trabajo (NO develop; ver ESTADO_REPO.md)
 git remote add upstream https://github.com/SparkDevNetwork/Rock.git   # opcional, para comparar con Rock oficial
 ```
 
@@ -424,7 +424,7 @@ La primera petición tardó **4 min 6 s** y cargó el login. Resultado:
 Windows 11 Home, VS Community 2026 18.11 (MSBuild 18.11.1), .NET SDK 10.0.403, Node 24.22.1 /
 npm 11.19.1, SQL Server 2022 Developer.
 
-- Clon limpio de `hotfix-18.1` (Rock 18.1): build completo OK **solo** siguiendo §6.0. Sin ese paso falla. Con `hotfix-19.8.1` el build del kit se hizo en el repo de trabajo, no desde un clon limpio.
+- Clon limpio de `hotfix-18.1` (Rock 18.1): build completo OK **solo** siguiendo §6.0. Sin ese paso falla. Con `Test_Update_18.1_a_19.8.1` el build del kit se hizo en el repo de trabajo, no desde un clon limpio.
 - Los builds sumaron unos 4 min, sin contar el primero (que incluye `npm install` y restore).
 - BD: `.bacpac` de prod importado con `SqlPackage` en 3 min 52 s; aislada con
   `Enable_LocalhostDevTesting.sql` + `Aislar_BD_Dev.sql`.
