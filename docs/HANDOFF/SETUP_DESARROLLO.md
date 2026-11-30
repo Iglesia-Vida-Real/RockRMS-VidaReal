@@ -49,7 +49,7 @@ también funcionan (ver §8: npm 11 reescribe los `package-lock.json`).
 ## 2. Clonar
 
 ```powershell
-git clone https://github.com/Iglesia-Vida-Real/Rock18.1.git C:\repos\Rock18.1
+git clone https://github.com/Iglesia-Vida-Real/RockRMS-VidaReal.git C:\repos\Rock18.1
 cd C:\repos\Rock15.5
 git checkout Produccion_RockRMS_VidaReal_v19.8.1        # rama de trabajo (NO develop; ver ESTADO_REPO.md)
 git remote add upstream https://github.com/SparkDevNetwork/Rock.git   # opcional, para comparar con Rock oficial

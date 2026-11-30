@@ -19,7 +19,7 @@
 - En GitHub **no usar los botones "Sync fork" ni "Contribute"**: comparan contra Rock oficial y
   meterían miles de commits ajenos o abrirían un PR hacia el proyecto público de Rock.
 - Al crear un Pull Request, verificar siempre que la base sea **`Produccion_RockRMS_VidaReal_v19.8.1` de
-  `Iglesia-Vida-Real/Rock18.1`** (en un fork, GitHub a veces propone el repo de Rock oficial).
+  `Iglesia-Vida-Real/RockRMS-VidaReal`** (en un fork, GitHub a veces propone el repo de Rock oficial).
 
 ## 2. Cómo llega un cambio a producción
 

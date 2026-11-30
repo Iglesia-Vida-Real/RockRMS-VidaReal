@@ -53,7 +53,7 @@
 
 | Remoto | URL | Para qué |
 |---|---|---|
-| `origin` | `https://github.com/Iglesia-Vida-Real/Rock18.1.git` | **El fork de Vida Real.** Público (GitHub lo muestra «Public» al 2026-11-28; este documento decía «Privado»). Aquí se hace push. Organización `Iglesia-Vida-Real` (transferido desde `rodobriones/Rock15.5` el 2026-10-21; la URL vieja redirige). Rama por defecto: `hotfix-18.1`. |
+| `origin` | `https://github.com/Iglesia-Vida-Real/RockRMS-VidaReal.git` | **El fork de Vida Real.** Se llamaba `Rock18.1`; renombrado a `RockRMS-VidaReal` el 2026-11-30 (GitHub redirige la dirección vieja). Público (GitHub lo muestra «Public» al 2026-11-28; este documento decía «Privado»). Aquí se hace push. Organización `Iglesia-Vida-Real` (transferido desde `rodobriones/Rock15.5` el 2026-10-21; la URL vieja redirige). Rama por defecto: `hotfix-18.1`. |
 | `upstream` | `https://github.com/SparkDevNetwork/Rock.git` | Rock oficial. Solo lectura, para comparar y traer hotfixes. |
 
 ---
@@ -153,7 +153,7 @@ git switch -c feature/<tema>      # recomendado: ramas cortas y merge a hotfix-1
 
 - **Hecho 2026-10-21:** el repo se transfirió a la organización `Iglesia-Vida-Real` como
   `Rock18.1` y la rama por defecto ya es `hotfix-18.1`. En clones viejos:
-  `git remote set-url origin https://github.com/Iglesia-Vida-Real/Rock18.1.git`.
+  `git remote set-url origin https://github.com/Iglesia-Vida-Real/RockRMS-VidaReal.git`.
 
 ### 6.2 Secretos
 
