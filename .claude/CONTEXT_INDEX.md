@@ -236,7 +236,7 @@ No hay archivos de contexto separados para Security. Usar `PROJECT_CONTEXT.md` q
 
 ## Estado del repositorio (2026-10-15)
 
-- **Branch activo:** `Test_Update_18.1_a_19.8.1` (prod con Rock 19.8.1 desde el 2026-11-27; `hotfix-18.1` es la historia de la 18.1)
+- **Branch activo:** `RockRMS_VidaReal_v19.8.1` (prod con Rock 19.8.1 desde el 2026-11-27; `hotfix-18.1` es la historia de la 18.1)
 - **Ultimo commit:** `81d2622dbc` — "Eventos y Modulo de QRS" (2026-10-06)
 - **Todo commiteado y pusheado** (2026-10-15, `36fa46789a`): incluye el filtro por codigo del panel de Uso del modulo QR (`docs/qr-custom/DEPLOY.md` §G) y la documentacion de traspaso.
 - **Produccion (confirmado por Rodolfo, 2026-10-15):** todo lo desarrollado esta en prod (QR Generator, Eventos hasta migracion 025, QREVENT, cascada GT, PersonAliasId, Epay, Wallet, Translator, passwordless, webhook SendGrid).

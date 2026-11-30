@@ -51,7 +51,7 @@ también funcionan (ver §8: npm 11 reescribe los `package-lock.json`).
 ```powershell
 git clone https://github.com/Iglesia-Vida-Real/Rock18.1.git C:\repos\Rock18.1
 cd C:\repos\Rock15.5
-git checkout Test_Update_18.1_a_19.8.1        # rama de trabajo (NO develop; ver ESTADO_REPO.md)
+git checkout RockRMS_VidaReal_v19.8.1        # rama de trabajo (NO develop; ver ESTADO_REPO.md)
 git remote add upstream https://github.com/SparkDevNetwork/Rock.git   # opcional, para comparar con Rock oficial
 ```
 
@@ -169,7 +169,7 @@ Quedan sin paquetes:
 
 Además `RockWeb.metaproj` necesita las DLLs de terceros (§3) y `com.vidareal.Translator.dll`, que
 `build-all.ps1` compila **después** de `Rock.sln`. Orden verificado el 2026-10-26 (18.1) y el 2026-11-30 con Rock
-19.8.1 (clon limpio de `Test_Update_18.1_a_19.8.1` desde GitHub: `BUILD OK`, core + 8 plugins + bundles Obsidian):
+19.8.1 (clon limpio de `RockRMS_VidaReal_v19.8.1` desde GitHub: `BUILD OK`, core + 8 plugins + bundles Obsidian):
 
 ```powershell
 $msbuild = "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\amd64\MSBuild.exe"
@@ -435,7 +435,7 @@ La primera petición tardó **4 min 6 s** y cargó el login. Resultado:
 Windows 11 Home, VS Community 2026 18.11 (MSBuild 18.11.1), .NET SDK 10.0.403, Node 24.22.1 /
 npm 11.19.1, SQL Server 2022 Developer.
 
-- Clon limpio de `hotfix-18.1` (Rock 18.1): build completo OK **solo** siguiendo §6.0. Sin ese paso falla. Clon limpio de `Test_Update_18.1_a_19.8.1` (Rock 19.8.1), 2026-11-30: `BUILD OK` siguiendo §6.0 **con el paso 2b**; sin él falla `App_Code` por `Ical`. En esa prueba los paquetes del sitio se copiaron del `packages` de otra copia en lugar de bajarlos con `nuget.exe`.
+- Clon limpio de `hotfix-18.1` (Rock 18.1): build completo OK **solo** siguiendo §6.0. Sin ese paso falla. Clon limpio de `RockRMS_VidaReal_v19.8.1` (Rock 19.8.1), 2026-11-30: `BUILD OK` siguiendo §6.0 **con el paso 2b**; sin él falla `App_Code` por `Ical`. En esa prueba los paquetes del sitio se copiaron del `packages` de otra copia en lugar de bajarlos con `nuget.exe`.
 - Los builds sumaron unos 4 min, sin contar el primero (que incluye `npm install` y restore).
 - BD: `.bacpac` de prod importado con `SqlPackage` en 3 min 52 s; aislada con
   `Enable_LocalhostDevTesting.sql` + `Aislar_BD_Dev.sql`.

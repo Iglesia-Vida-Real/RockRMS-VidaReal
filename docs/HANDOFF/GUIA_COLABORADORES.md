@@ -12,13 +12,13 @@
 
 - Es un **fork** de Rock RMS oficial (`SparkDevNetwork/Rock`), versión **18.1**, con módulos
   propios de Vida Real (eventos, QR, reservas dominicales, donaciones, Wallet, etc.).
-- **Rama principal: `Test_Update_18.1_a_19.8.1`.** Es lo que corre en producción.
+- **Rama principal: `RockRMS_VidaReal_v19.8.1`.** Es lo que corre en producción.
 - El repo tiene ~314 ramas, pero **casi todas son copias heredadas de Rock oficial** que llegaron
   al crear el fork (`feature-*`, `hotfix-*`, `bugfix-*`, `release-*`…). No tienen trabajo de Vida
   Real. Detalle en `ESTADO_REPO.md` §2.
 - En GitHub **no usar los botones "Sync fork" ni "Contribute"**: comparan contra Rock oficial y
   meterían miles de commits ajenos o abrirían un PR hacia el proyecto público de Rock.
-- Al crear un Pull Request, verificar siempre que la base sea **`Test_Update_18.1_a_19.8.1` de
+- Al crear un Pull Request, verificar siempre que la base sea **`RockRMS_VidaReal_v19.8.1` de
   `Iglesia-Vida-Real/Rock18.1`** (en un fork, GitHub a veces propone el repo de Rock oficial).
 
 ## 2. Cómo llega un cambio a producción
@@ -118,12 +118,12 @@ limpio.
 
 ## 6. Forma de trabajo
 
-1. Cada colaborador trabaja en **su propia rama**, creada desde `Test_Update_18.1_a_19.8.1`.
+1. Cada colaborador trabaja en **su propia rama**, creada desde `RockRMS_VidaReal_v19.8.1`.
 2. Commits en español, pequeños y con mensaje claro. Nunca commitear `web.ConnectionStrings.config`,
    respaldos de BD, DLLs ni los `package-lock.json` que regenera el build local.
 3. Antes de dar algo por terminado: compilar, probar en local y hacer la revisión de regresiones de
    `CLAUDE.md`.
-4. Para pasar a `Test_Update_18.1_a_19.8.1`: Pull Request revisado y aprobado. **Nada se sube directo a la rama
+4. Para pasar a `RockRMS_VidaReal_v19.8.1`: Pull Request revisado y aprobado. **Nada se sube directo a la rama
    principal.**
 5. Para producción: seguir `DEPLOY_PRODUCCION.md` y el runbook del módulo, y registrar el deploy
    en el `CHANGES.md` del módulo.

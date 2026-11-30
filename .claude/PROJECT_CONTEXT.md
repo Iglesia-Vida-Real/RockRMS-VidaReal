@@ -264,7 +264,7 @@ Manejan dinero real. Cualquier cambio requiere pruebas exhaustivas en sandbox an
 ### Git
 - Commits en espanol, estilo informal
 - No hay CI/CD automatico — despliegue manual
-- Branch de trabajo: `Test_Update_18.1_a_19.8.1` (no merge a upstream; antes `hotfix-18.1`)
+- Branch de trabajo: `RockRMS_VidaReal_v19.8.1` (no merge a upstream; antes `hotfix-18.1`)
 
 ---
 
@@ -313,7 +313,7 @@ C:\repos\Rock15.5\
 
 - **Email IT:** serviciosit@vidareal.tv
 - **Repositorio local:** `C:\repos\Rock15.5`
-- **Branch activo:** `Test_Update_18.1_a_19.8.1` (prod con Rock 19.8.1 desde el 2026-11-27)
+- **Branch activo:** `RockRMS_VidaReal_v19.8.1` (prod con Rock 19.8.1 desde el 2026-11-27)
 - **Developer principal:** rodobriones (Rodolfo Rodriguez) — deja el proyecto en oct-2026; traspaso a un nuevo desarrollador (ver `ONBOARDING.md` y `docs/HANDOFF/`)
 
 ---

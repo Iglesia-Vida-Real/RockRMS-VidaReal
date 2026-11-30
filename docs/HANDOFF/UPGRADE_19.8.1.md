@@ -5,7 +5,7 @@
 > **Para el próximo upgrade:** lo aprendido en este está resumido en [`GUIA_PROXIMO_UPGRADE.md`](GUIA_PROXIMO_UPGRADE.md).
 >
 > **✅ EN PRODUCCIÓN DESDE EL 2026-11-27** (ventana 21:52–23:38, ejecutada por Fredy Ramirez): prod corre Rock
-> 19.8.1 con el kit `c190618011` de la rama `Test_Update_18.1_a_19.8.1`. **`hotfix-18.1` ya NO es lo que corre en
+> 19.8.1 con el kit `c190618011` de la rama `RockRMS_VidaReal_v19.8.1`. **`hotfix-18.1` ya NO es lo que corre en
 > prod** hasta que se una la rama del upgrade. Resultado completo en la CHECKLIST, § «Resultado de la ventana».
 >
 > **Estado (2026-11-24):** pruebas **locales completas** (PC de desarrollo, BD `Rock19Test`). **El orden de trabajo del día en prod está en
@@ -15,7 +15,7 @@
 > | Fase | Estado |
 > |---|---|
 > | 1. BD nueva aislada | ✅ 2026-11-19 |
-> | 2. Merge de código + build | ✅ commiteado; rama `Test_Update_18.1_a_19.8.1` en GitHub desde el 2026-11-23; core + 8 plugins compilan; precompilación completa de `RockWeb` sin errores (§14.2) |
+> | 2. Merge de código + build | ✅ commiteado; rama `RockRMS_VidaReal_v19.8.1` en GitHub desde el 2026-11-23; core + 8 plugins compilan; precompilación completa de `RockWeb` sin errores (§14.2) |
 > | 3. Arranque y migraciones | ✅ migraciones aplicadas y sitio arriba (§5b); jobs post-actualización ensayados el 2026-11-23 (§11.3) |
 > | 3b. Análisis previo a las pruebas | ✅ 2026-11-19: diagnósticos locales (§5c), inventario (`INVENTARIO_DESARROLLOS_VR.md`), jobs (§11), check-in (§12), comparación servidor vs repo preparada (§13) |
 > | 3c. Prueba comparativa de check-in 18.1 vs 19 | ✅ C1–C20 iguales (PLAN_PRUEBAS §15) |
@@ -29,7 +29,7 @@
 
 **Estado actual**
 - Todo es **local** (PC de desarrollo). Nada en producción.
-- Rama `Test_Update_18.1_a_19.8.1` (antes `Test_Update_18.1_a_18.8`; renombrada el 2026-11-23). Desde ese día está
+- Rama `RockRMS_VidaReal_v19.8.1` (antes `Test_Update_18.1_a_18.8`; renombrada el 2026-11-23). Desde ese día está
   en GitHub con upstream configurado; la rama vieja se borró del remoto.
 - **2026-11-23:** el trabajo de reservas dominicales (QREVENT: servicios especiales, puerta por servicio, «visible en
   la app») se pasó a esta rama (cherry-pick), se publicó en 6229 (`Rock.Blocks.dll` y bundles) y se corrió
@@ -51,7 +51,7 @@
 - Servidores **detenidos** (6229, 6230 e impresora falsa).
 
 **Commits del 2026-11-19** (hechos en la rama cuando se llamaba `Test_Update_18.1_a_18.8`; hoy en
-`Test_Update_18.1_a_19.8.1`):
+`RockRMS_VidaReal_v19.8.1`):
 
 | Commit | Qué |
 |---|---|
@@ -119,7 +119,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\Servr local Rock R
 | Origen | Rock **18.1** con el fork de Vida Real (rama `hotfix-18.1`) |
 | Base común del merge | tag `18.1.0` = `f8e5bcf161` |
 | Destino | tag upstream **`19.8.1`** = `85705ceb0b` (SparkDevNetwork/Rock; mismo commit que `19.8.1-alpha`) |
-| Rama de prueba | `Test_Update_18.1_a_19.8.1` (antes `Test_Update_18.1_a_18.8`) |
+| Rama de prueba | `RockRMS_VidaReal_v19.8.1` (antes `Test_Update_18.1_a_18.8`) |
 | Commit antes del merge | `b61a80a019` (incluye el merge de `origin/Rock_RMS_Rama_Fredy`) |
 | Commit del merge con 19.8.1 | El merge que agrega este archivo: `git log --merges -1 --format=%H -- docs/HANDOFF/UPGRADE_19.8.1.md` (2026-11-19) |
 | BD de prueba | `Rock19Test`, importada de `Rock18_Prod_20261119.bacpac` |
@@ -787,7 +787,7 @@ versiones lado a lado con la misma BD de origen.
 | | 18.1 (referencia) | 19.8.1 |
 |---|---|---|
 | URL | `http://localhost:6230` | `http://localhost:6229` |
-| Código | `git worktree add --detach ..\Rock18Base-wt hotfix-18.1` (commit `81ed172522`); la rama de prueba no se tocó | `Test_Update_18.1_a_19.8.1` |
+| Código | `git worktree add --detach ..\Rock18Base-wt hotfix-18.1` (commit `81ed172522`); la rama de prueba no se tocó | `RockRMS_VidaReal_v19.8.1` |
 | BD | `Rock18Base`: import del mismo `Rock18_Prod_20261119.bacpac` (8 min 40 s), sin migrar | `Rock19Test` |
 | Aislamiento | `dev-isolation\aislar_dev_Rock18Base.sql` (copia con guarda `Rock18Base`, URLs y frame domain en `localhost:6230`). Corrida 1: mismos conteos que Rock19Test (URLs 3, SMTP 1, kiosco 1, transportes 13, pasarelas 7+1, Odoo 8, Wallet 2, Azure 2, jobs 95, frame domains 1); corrida 2: todo 0. 0 jobs activos; SendGrid/Twilio/WhatsApp/OneSignal `Active=False` | ya aislada (Fase 1) |
 
