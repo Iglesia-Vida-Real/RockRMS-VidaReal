@@ -56,13 +56,16 @@ DLLs del Rock Shop. **No trae contraseñas ni llaves, a propósito**: se piden a
 gestor de contraseñas o en el servidor. Lo entrega el titular en mano. No va aquí porque este repo es público.
 En resumen:
 
-- **Sitio en vivo:** `C:\inetpub\wwwroot` (Rock 19.8.1 desde el 27-nov). Al lado hay carpetas y un `.zip` de versiones
-  anteriores que IIS no usa.
+- **Sitio en vivo:** `C:\inetpub\wwwroot` (Rock 19.8.1 desde el 27-nov). Las carpetas y el `.zip` de versiones
+  anteriores que había al lado se borraron el 2026-12-02 (antes se comprobó que IIS solo usa `wwwroot`).
 - **Kit y herramientas del upgrade:** en una carpeta de trabajo en `C:` del servidor web (fuera del sitio).
 - **Respaldos del 27-nov** (conservar al menos un mes): la BD 18.1 en la carpeta de respaldos del servidor SQL y el
   sitio 18.1 completo en `C:` del servidor web, junto con los archivos retirados y el CSS recompilado del kiosco.
-- **Resultados de cada consulta de la noche:** en el Escritorio del administrador del servidor web y, los importantes,
-  en la PC de desarrollo (fuera del repo).
+- **Resultados de cada consulta de la noche:** en el paquete privado de handoff (`04_RESULTADOS_UPGRADE_19.8.1`); del
+  servidor se borraron el 2026-12-02.
+- **Logs de IIS** (`C:\inetpub\logs\LogFiles`): llegaron a 127 GB y dejaron el disco C: con 47 GB libres. El 2026-12-02
+  se borraron los de más de 90 días (C: quedó con 172 GB libres). En el preflight del próximo upgrade, revisar el
+  espacio libre y el tamaño de esa carpeta.
 
 ---
 
@@ -182,8 +185,9 @@ van dentro del kit, en `herramientas\`.
   `Bin`: decidir si se retiran. Ver CHECKLIST § «Resultado de la ventana», punto 4 de los pendientes.
 - **Llave de verificación de los webhooks de SendGrid** (aviso nuevo de la 19; sin ella todo funciona como en la 18.1;
   se dejó así a propósito el 2026-11-27).
-- **Higiene del servidor web**: hay software y archivos personales que no tienen que ver con Rock en el escritorio del
-  administrador; revisarlos con TI.
+- **Higiene del servidor web**: hay software y archivos que no tienen que ver con Rock en el Escritorio y en `Downloads`
+  del administrador (inventario del 2026-12-02 en el paquete privado: `PENDIENTES_TI_SERVIDOR.md`); revisarlos con TI.
+  También falta una tarea programada que borre los logs de IIS de más de 90 días.
 - Versiones de los plugins del Rock Shop compatibles con la siguiente versión de Rock. El kit de la 19.8.1 no copió
   ninguna DLL del Rock Shop (prod conservó las suyas). Ojo: prod tiene **otra versión de MinistryPass** que la que hay
   en dev y en el paquete de handoff (`dll-terceros\LEEME.md`); no subir las de dev a prod.
