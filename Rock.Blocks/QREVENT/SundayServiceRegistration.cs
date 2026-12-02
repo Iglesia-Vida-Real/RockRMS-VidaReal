@@ -45,11 +45,6 @@ namespace Rock.Blocks.QREVENT
         private static readonly CultureInfo SpanishCulture = new CultureInfo( "es-GT" );
 
         /// <summary>
-        /// Ventana de tiempo predeterminada para buscar slots (en días).
-        /// </summary>
-        private const int DefaultWeekDaysWindow = 7;
-
-        /// <summary>
         /// Cantidad máxima de reservas permitidas por persona.
         /// </summary>
         private const int MaxQuantityPerReservation = 8;
@@ -102,17 +97,14 @@ namespace Rock.Blocks.QREVENT
                     notLogged = true,
                     statusHtml = "",
                     campuses = new List<CampusOptionBag>(),
-                    activeReservation = null
+                    activeReservations = new List<ActiveReservationBag>()
                 };
             }
 
-            var start = RockDateTime.Today;
-            var endExcl = start.AddDays( DefaultWeekDaysWindow );
-
             using ( var rockContext = new RockContext() )
             {
-                var campuses = GetCampusOptionsWithAvailability( start, endExcl );
-                var active = GetActiveReservationInternal( rockContext, currentPerson.Id );
+                var campuses = GetCampusOptionsWithAvailability( RockDateTime.Today );
+                var state = GetReservationState( rockContext, currentPerson.Id );
 
                 return new InitBag
                 {
@@ -120,7 +112,9 @@ namespace Rock.Blocks.QREVENT
                     notLogged = false,
                     statusHtml = "",
                     campuses = campuses,
-                    activeReservation = active
+                    activeReservations = state.activeReservations,
+                    canReserveAnother = state.canReserveAnother,
+                    separateSpecialReservations = state.separateSpecialReservations
                 };
             }
         }
@@ -130,7 +124,8 @@ namespace Rock.Blocks.QREVENT
         #region Block Actions
 
         /// <summary>
-        /// Obtiene los slots disponibles para la semana actual del campus especificado.
+        /// Obtiene los slots que la app ofrece hoy en el campus: los de los próximos días (ventana
+        /// de omisión) y los servicios especiales cuya fecha «Visible en la app desde» ya llegó.
         /// </summary>
         /// <param name="bag">Datos de la solicitud con el ID del campus.</param>
         /// <returns>
@@ -153,12 +148,9 @@ namespace Rock.Blocks.QREVENT
                 return ActionBadRequest( "Campus inválido." );
             }
 
-            var start = RockDateTime.Today;
-            var endExcl = start.AddDays( DefaultWeekDaysWindow );
-
             using ( var rockContext = new RockContext() )
             {
-                var rows = GetWeekSlotsRows( rockContext, bag.campusId, start, endExcl );
+                var rows = GetWeekSlotsRows( rockContext, bag.campusId, RockDateTime.Today );
 
                 // Mapear filas de BD a objetos SlotBag calculando disponibilidad
                 var mapped = rows.Select( r =>
@@ -180,7 +172,8 @@ namespace Rock.Blocks.QREVENT
                         reservedCount = r.ReservedCount,
                         holdCount = r.HoldCount,
                         available = available,
-                        isAvailable = available > 0
+                        isAvailable = available > 0,
+                        isSpecial = r.IsSpecial
                     };
                 } ).ToList();
 
@@ -351,7 +344,8 @@ EXEC dbo.sp_SundayServiceHoldUpsert
         /// - 1: Éxito, reserva confirmada.
         /// - 0: Hold expirado o inválido.
         /// - -1: Hold no encontrado.
-        /// - -2 / -3: Ya existe una reserva activa o no se pudo reemplazar la existente.
+        /// - -2 / -3: Ya existe una reserva activa en el mismo grupo (normal o la misma fecha especial)
+        ///   o no se pudo reemplazar la existente. Las de otros grupos no se tocan.
         /// - -4: El horario ya cerró (pasó más de 1 h 20 min de su hora de inicio).
         /// - -5: Ya tiene check-in dentro de la ventana de bienvenida; no puede reservar todavía.
         /// - -99: Error inesperado.
@@ -397,6 +391,18 @@ EXEC dbo.sp_SundayServiceHoldUpsert
                     return ActionOk( new ConfirmReservationResponseBag
                     {
                         resultCode = -4,
+                        reservationId = 0,
+                        reservationCode = ""
+                    } );
+                }
+
+                // «Reservar otro servicio» (esReemplazo = false) nunca reemplaza. El SP cambia la reserva del mismo
+                // grupo, así que se revisa aquí con la regla de la pantalla (otro dispositivo, lista desactualizada).
+                if ( !bag.esReemplazo && HoldReplacesActiveReservation( rockContext, holdGuid, currentPerson.Id ) )
+                {
+                    return ActionOk( new ConfirmReservationResponseBag
+                    {
+                        resultCode = -3,
                         reservationId = 0,
                         reservationCode = ""
                     } );
@@ -505,16 +511,10 @@ EXEC dbo.sp_SundayServiceReservationCancel
         }
 
         /// <summary>
-        /// Obtiene la reserva activa del usuario actual si existe.
-        /// </summary>
-        /// <returns>
-        /// La reserva activa del usuario o null si no tiene ninguna.
-        /// </returns>
-        /// <summary>
-        /// Une la conexión RealTime del cliente al canal de SU reserva activa, para que
-        /// reciba el aviso de check-in en vivo. La persona no elige canal: se resuelve
-        /// aquí, por conjunto de alias (inmune al merge), y solo si la reserva es suya.
-        /// Patrón de CheckInKiosk.SubscribeToRealTime.
+        /// Une la conexión RealTime del cliente a los canales de SUS reservas activas de hoy (la normal
+        /// y, si hoy hay servicio especial, la especial), para que reciba el aviso de check-in en vivo.
+        /// La persona no elige canal: se resuelve aquí, por conjunto de alias (inmune al merge), y solo
+        /// con reservas suyas. Patrón de CheckInKiosk.SubscribeToRealTime.
         /// </summary>
         [BlockAction( "SubscribeToReservation" )]
         public async Task<BlockActionResult> SubscribeToReservation( SubscribeToReservationRequestBag bag )
@@ -530,29 +530,35 @@ EXEC dbo.sp_SundayServiceReservationCancel
                 return ActionBadRequest( "Conexión inválida." );
             }
 
-            string reservationCode;
+            List<string> reservationCodes;
             using ( var rockContext = new RockContext() )
             {
-                reservationCode = rockContext.Database.SqlQuery<string>( @"
-SELECT TOP 1 r.ReservationCode
+                // Solo las de hoy: es el único día en que la puerta puede escanearlas.
+                reservationCodes = rockContext.Database.SqlQuery<string>( @"
+SELECT r.ReservationCode
 FROM dbo.SundayServiceReservation r
+INNER JOIN dbo.SundayServiceSlot sl ON sl.Id = r.SlotId
 WHERE r.PersonAliasId IN ( SELECT pa.Id FROM dbo.PersonAlias pa WHERE pa.PersonId = @PersonId )
   AND r.Status = 1
-ORDER BY r.CreatedDateTime DESC",
-                    new SqlParameter( "@PersonId", currentPerson.Id ) ).FirstOrDefault();
+  AND sl.OccurrenceDate = @Today",
+                    new SqlParameter( "@PersonId", currentPerson.Id ),
+                    new SqlParameter( "@Today", RockDateTime.Today ) )
+                    .Where( code => !string.IsNullOrWhiteSpace( code ) )
+                    .ToList();
             }
 
-            if ( string.IsNullOrWhiteSpace( reservationCode ) )
+            if ( reservationCodes.Count == 0 )
             {
-                return ActionOk( new SubscribeToReservationResponseBag { subscribed = false } );
+                return ActionOk( new SubscribeToReservationResponseBag { subscribed = false, reservationCodes = reservationCodes } );
             }
 
-            var channel = SundayServiceTopic.GetReservationChannel( reservationCode );
-            await RealTimeHelper.GetTopicContext<ISundayServiceClient>()
-                .Channels
-                .AddToChannelAsync( bag.connectionId, channel );
+            var channels = RealTimeHelper.GetTopicContext<ISundayServiceClient>().Channels;
+            foreach ( var code in reservationCodes )
+            {
+                await channels.AddToChannelAsync( bag.connectionId, SundayServiceTopic.GetReservationChannel( code ) );
+            }
 
-            return ActionOk( new SubscribeToReservationResponseBag { subscribed = true, reservationCode = reservationCode } );
+            return ActionOk( new SubscribeToReservationResponseBag { subscribed = true, reservationCodes = reservationCodes } );
         }
 
         /// <summary>
@@ -653,6 +659,9 @@ ORDER BY r.CheckedInDateTime DESC";
             };
         }
 
+        /// <summary>
+        /// Reservas activas del usuario actual y si puede reservar otro servicio (ver <see cref="GetReservationState"/>).
+        /// </summary>
         [BlockAction( "GetActiveReservation" )]
         public BlockActionResult GetActiveReservation()
         {
@@ -664,12 +673,7 @@ ORDER BY r.CheckedInDateTime DESC";
 
             using ( var rockContext = new RockContext() )
             {
-                var active = GetActiveReservationInternal( rockContext, currentPerson.Id );
-
-                return ActionOk( new GetActiveReservationResponseBag
-                {
-                    activeReservation = active
-                } );
+                return ActionOk( GetReservationState( rockContext, currentPerson.Id ) );
             }
         }
 
@@ -678,14 +682,14 @@ ORDER BY r.CheckedInDateTime DESC";
         #region Internal Query Methods
 
         /// <summary>
-        /// Obtiene las filas de slots disponibles para un campus en un rango de fechas.
+        /// Obtiene las filas de slots que la app ofrece hoy en un campus (ver
+        /// <see cref="SundayServiceCapacityAdmin.OfferedInAppSqlCondition"/>), sin los que ya cerraron.
         /// </summary>
         /// <param name="rockContext">Contexto de base de datos Rock.</param>
-        /// <param name="campusId">ID del campus a consultar.</param>
-        /// <param name="startDate">Fecha de inicio del rango (inclusiva).</param>
-        /// <param name="endDateExclusive">Fecha de fin del rango (exclusiva).</param>
+        /// <param name="campusId">ID del campus a consultar; null = todos.</param>
+        /// <param name="today">Fecha de hoy.</param>
         /// <returns>Lista de filas de slots con información de capacidad y disponibilidad.</returns>
-        private List<SlotRow> GetWeekSlotsRows( RockContext rockContext, int campusId, DateTime startDate, DateTime endDateExclusive )
+        private List<SlotRow> GetWeekSlotsRows( RockContext rockContext, int? campusId, DateTime today )
         {
             var sql = @"
 SELECT
@@ -698,42 +702,106 @@ SELECT
     " + SundayServiceCapacityAdmin.DoorClosesSqlExpression( rockContext, "s" ) + @" AS DoorClosesMinutes,
     s.Capacity,
     s.ReservedCount,
-    s.HoldCount
+    s.HoldCount,
+    " + SundayServiceCapacityAdmin.IsSpecialSqlExpression( "s" ) + @" AS IsSpecial
 FROM dbo.SundayServiceSlot s
 LEFT JOIN dbo.[Schedule] sch ON sch.Id = s.ScheduleId
 WHERE
     s.IsActive = 1
-    -- Oculto desde Configuracion Domingos ( ShowInApp = 0 ): no se lista ni se puede reservar.
-    AND " + SundayServiceCapacityAdmin.ShowInAppSqlExpression( rockContext, "s" ) + @" = 1
-    AND s.CampusId = @CampusId
-    AND s.OccurrenceDate >= @StartDate
-    AND s.OccurrenceDate < @EndDate
+    -- Visible ( ShowInApp ) y ya en su ventana: la de omisión o la fecha propia del servicio especial.
+    AND " + SundayServiceCapacityAdmin.OfferedInAppSqlCondition( rockContext, "s", "@Today" ) + @"
+    AND ( @CampusId IS NULL OR s.CampusId = @CampusId )
+    AND s.OccurrenceDate >= @Today
 ORDER BY
     s.OccurrenceDate,
     ISNULL(s.ScheduleId, 999999)";
 
-            var pCampus = new SqlParameter( "@CampusId", campusId );
-            var pStart = new SqlParameter( "@StartDate", startDate.Date );
-            var pEnd = new SqlParameter( "@EndDate", endDateExclusive.Date );
+            var pCampus = new SqlParameter( "@CampusId", ( object ) campusId ?? DBNull.Value );
+            var pToday = new SqlParameter( "@Today", today.Date );
+            var pSpecial = new SqlParameter( "@SpecialGuid", new Guid( SundayServiceCapacityAdmin.SpecialServiceCategoryGuid ) );
 
             var now = RockDateTime.Now;
 
-            return rockContext.Database.SqlQuery<SlotRow>( sql, pCampus, pStart, pEnd )
+            return rockContext.Database.SqlQuery<SlotRow>( sql, pCampus, pToday, pSpecial )
                 .ToList()
                 .Where( r => !IsSlotClosedForReservation( r.OccurrenceDate, r.ICalendarContent, r.DoorClosesMinutes, now ) )
                 .ToList();
         }
 
         /// <summary>
-        /// Obtiene la reserva activa de un usuario específico.
+        /// Reservas activas de la persona y si puede reservar otro servicio SIN reemplazar ninguna: hay algún
+        /// cupo ofrecido hoy, abierto y con lugar, en un grupo de reemplazo donde no tiene reserva (otra fecha
+        /// especial, o el servicio normal si solo tiene una especial). Sin el script de reservas especiales
+        /// todo es un solo grupo, como antes.
+        /// </summary>
+        private GetActiveReservationResponseBag GetReservationState( RockContext rockContext, int personId )
+        {
+            var active = GetActiveReservationsInternal( rockContext, personId );
+            var separate = SundayServiceCapacityAdmin.SpecialReservationsColumnsExist( rockContext );
+            var canReserveAnother = false;
+
+            // Sin reservas, el flujo normal ya ofrece todos los servicios.
+            if ( separate && active.Count > 0 )
+            {
+                var takenGroups = new HashSet<string>( active.Select( a => ReplaceGroupKey( separate, a.isSpecial, a.occurrenceDate ) ) );
+
+                canReserveAnother = GetWeekSlotsRows( rockContext, null, RockDateTime.Today )
+                    .Any( s => s.Capacity - s.ReservedCount - s.HoldCount > 0
+                        && !takenGroups.Contains( ReplaceGroupKey( separate, s.IsSpecial, s.OccurrenceDate.ToString( "yyyy-MM-dd" ) ) ) );
+            }
+
+            return new GetActiveReservationResponseBag
+            {
+                activeReservations = active,
+                canReserveAnother = canReserveAnother,
+                separateSpecialReservations = separate
+            };
+        }
+
+        /// <summary>
+        /// Grupo de reemplazo, la misma regla que <c>sp_SundayServiceReservationConfirm</c> y que <c>groupKey</c> de la
+        /// pantalla: los servicios normales comparten uno ("") y cada fecha de servicio especial tiene el suyo
+        /// (yyyy-MM-dd). Sin el script (<paramref name="separate"/> = false) todo es un solo grupo, como antes.
+        /// </summary>
+        private static string ReplaceGroupKey( bool separate, bool isSpecial, string occurrenceDate )
+        {
+            return separate && isSpecial ? occurrenceDate : "";
+        }
+
+        /// <summary>
+        /// ¿Confirmar ese hold reemplazaría una reserva vigente (no cerrada) de la persona en el mismo grupo? Las
+        /// pasadas no cuentan: siguen con Status = 1 y el SP las cierra igual. Hold inexistente = false (de eso
+        /// ya responde el SP).
+        /// </summary>
+        private bool HoldReplacesActiveReservation( RockContext rockContext, Guid holdToken, int personId )
+        {
+            var target = rockContext.Database.SqlQuery<HoldGroupRow>( @"
+SELECT sl.OccurrenceDate, " + SundayServiceCapacityAdmin.IsSpecialSqlExpression( "sl" ) + @" AS IsSpecial
+FROM dbo.SundayServiceHold h
+INNER JOIN dbo.SundayServiceSlot sl ON sl.Id = h.SlotId
+WHERE h.HoldToken = @HoldToken",
+                new SqlParameter( "@HoldToken", holdToken ),
+                new SqlParameter( "@SpecialGuid", new Guid( SundayServiceCapacityAdmin.SpecialServiceCategoryGuid ) ) ).FirstOrDefault();
+
+            if ( target == null )
+            {
+                return false;
+            }
+
+            var separate = SundayServiceCapacityAdmin.SpecialReservationsColumnsExist( rockContext );
+            var group = ReplaceGroupKey( separate, target.IsSpecial, target.OccurrenceDate.ToString( "yyyy-MM-dd" ) );
+
+            return GetActiveReservationsInternal( rockContext, personId )
+                .Any( r => ReplaceGroupKey( separate, r.isSpecial, r.occurrenceDate ) == group );
+        }
+        /// <summary>
+        /// Reservas activas de una persona: la del servicio normal y una por cada fecha de servicio especial
+        /// (QREVENT_SundayService_ReservasEspeciales.sql). Sin los servicios que ya cerraron: las reservas
+        /// pasadas siguen con Status = 1 en la BD. Ordenadas por fecha.
         /// </summary>
         /// <param name="rockContext">Contexto de base de datos Rock.</param>
         /// <param name="personId">ID de la persona a consultar.</param>
-        /// <returns>
-        /// Un <see cref="ActiveReservationBag"/> con los detalles de la reserva activa,
-        /// o null si el usuario no tiene reservas activas.
-        /// </returns>
-        private ActiveReservationBag GetActiveReservationInternal( RockContext rockContext, int personId )
+        private List<ActiveReservationBag> GetActiveReservationsInternal( RockContext rockContext, int personId )
         {
             var sql = @"
 SELECT
@@ -747,7 +815,12 @@ SELECT
     sl.ScheduleId,
     sch.[Name] AS ScheduleName,
     sch.iCalendarContent,
-    " + SundayServiceCapacityAdmin.DoorClosesSqlExpression( rockContext, "sl" ) + @" AS DoorClosesMinutes
+    " + SundayServiceCapacityAdmin.DoorClosesSqlExpression( rockContext, "sl" ) + @" AS DoorClosesMinutes,
+    -- Con el script, el grupo de una reserva es el que guardó el SP al confirmarla (SpecialDate), el mismo
+    -- que usa al reemplazar: así no cambia si después alguien mueve el horario de categoría.
+    " + ( SundayServiceCapacityAdmin.SpecialReservationsColumnsExist( rockContext )
+        ? "CAST( CASE WHEN r.SpecialDate IS NULL THEN 0 ELSE 1 END AS bit )"
+        : SundayServiceCapacityAdmin.IsSpecialSqlExpression( "sl" ) ) + @" AS IsSpecial
 FROM dbo.SundayServiceReservation r
 INNER JOIN dbo.SundayServiceSlot sl ON sl.Id = r.SlotId
 LEFT JOIN dbo.Campus c ON c.Id = sl.CampusId
@@ -759,40 +832,35 @@ WHERE
     r.PersonAliasId IN ( SELECT pa.Id FROM dbo.PersonAlias pa WHERE pa.PersonId = @PersonId )
     AND r.Status = 1
 ORDER BY
-    r.CreatedDateTime DESC";
-
-            var p = new SqlParameter( "@PersonId", personId );
+    sl.OccurrenceDate,
+    r.CreatedDateTime";
 
             var now = RockDateTime.Now;
-            var row = rockContext.Database.SqlQuery<ActiveReservationRow>( sql, p )
+            var spanish = new CultureInfo( "es-ES" );
+
+            return rockContext.Database.SqlQuery<ActiveReservationRow>(
+                    sql,
+                    new SqlParameter( "@PersonId", personId ),
+                    new SqlParameter( "@SpecialGuid", new Guid( SundayServiceCapacityAdmin.SpecialServiceCategoryGuid ) ) )
                 .ToList()
-                .FirstOrDefault( r => !IsSlotClosedForReservation( r.OccurrenceDate, r.ICalendarContent, r.DoorClosesMinutes, now ) );
+                .Where( r => !IsSlotClosedForReservation( r.OccurrenceDate, r.ICalendarContent, r.DoorClosesMinutes, now ) )
+                .Select( row => new ActiveReservationBag
+                {
+                    reservationId = row.ReservationId,
+                    reservationCode = row.ReservationCode ?? "",
+                    quantity = row.Quantity,
+                    status = row.Status,
 
-            if ( row == null )
-            {
-                return null;
-            }
-
-            // Formatear fecha en español para mostrar al usuario
-            var occText = row.OccurrenceDate.ToString(
-                "dddd, dd MMM yyyy",
-                new CultureInfo( "es-ES" )
-            );
-
-            return new ActiveReservationBag
-            {
-                reservationId = row.ReservationId,
-                reservationCode = row.ReservationCode ?? "",
-                quantity = row.Quantity,
-                status = row.Status,
-
-                campusId = row.CampusId,
-                campusName = row.CampusName ?? "Campus",
-                occurrenceDate = row.OccurrenceDate.ToString( "yyyy-MM-dd" ),
-                occurrenceDateText = occText,
-                scheduleId = row.ScheduleId,
-                scheduleName = row.ScheduleName ?? ( row.ScheduleId.HasValue ? ( "Schedule " + row.ScheduleId.Value ) : "Horario" )
-            };
+                    campusId = row.CampusId,
+                    campusName = row.CampusName ?? "Campus",
+                    occurrenceDate = row.OccurrenceDate.ToString( "yyyy-MM-dd" ),
+                    // Formatear fecha en español para mostrar al usuario
+                    occurrenceDateText = row.OccurrenceDate.ToString( "dddd, dd MMM yyyy", spanish ),
+                    scheduleId = row.ScheduleId,
+                    scheduleName = row.ScheduleName ?? ( row.ScheduleId.HasValue ? ( "Schedule " + row.ScheduleId.Value ) : "Horario" ),
+                    isSpecial = row.IsSpecial
+                } )
+                .ToList();
         }
 
         #endregion
@@ -852,7 +920,7 @@ SELECT TOP 1
     sl.OccurrenceDate,
     sch.iCalendarContent AS ICalendarContent,
     " + SundayServiceCapacityAdmin.DoorClosesSqlExpression( rockContext, "sl" ) + @" AS DoorClosesMinutes,
-    " + SundayServiceCapacityAdmin.ShowInAppSqlExpression( rockContext, "sl" ) + @" AS ShowInApp
+    CAST( CASE WHEN " + SundayServiceCapacityAdmin.OfferedInAppSqlCondition( rockContext, "sl", "@Today" ) + @" THEN 1 ELSE 0 END AS bit ) AS OfferedInApp
 FROM dbo.SundayServiceSlot sl
 INNER JOIN dbo.[Schedule] sch ON sch.Id = sl.ScheduleId
 WHERE sl.CampusId = @CampusId
@@ -860,12 +928,14 @@ WHERE sl.CampusId = @CampusId
   AND sl.ScheduleId = @ScheduleId",
                 new SqlParameter( "@CampusId", campusId ),
                 new SqlParameter( "@OccurrenceDate", occurrenceDate.Date ),
-                new SqlParameter( "@ScheduleId", scheduleId ) ).FirstOrDefault();
+                new SqlParameter( "@ScheduleId", scheduleId ),
+                new SqlParameter( "@Today", RockDateTime.Today ) ).FirstOrDefault();
 
             if ( row != null )
             {
-                // Oculto de la app = cerrado para reservas nuevas ( la pantalla pudo quedar abierta ).
-                return !row.ShowInApp || IsSlotClosedForReservation( occurrenceDate, row.ICalendarContent, row.DoorClosesMinutes, RockDateTime.Now );
+                // Oculto de la app o todavia fuera de su ventana = cerrado para reservas nuevas
+                // ( la pantalla pudo quedar abierta ).
+                return !row.OfferedInApp || IsSlotClosedForReservation( occurrenceDate, row.ICalendarContent, row.DoorClosesMinutes, RockDateTime.Now );
             }
 
             var iCal = rockContext.Database
@@ -886,22 +956,23 @@ SELECT
     sl.OccurrenceDate,
     sch.iCalendarContent AS ICalendarContent,
     " + SundayServiceCapacityAdmin.DoorClosesSqlExpression( rockContext, "sl" ) + @" AS DoorClosesMinutes,
-    " + SundayServiceCapacityAdmin.ShowInAppSqlExpression( rockContext, "sl" ) + @" AS ShowInApp
+    CAST( CASE WHEN " + SundayServiceCapacityAdmin.OfferedInAppSqlCondition( rockContext, "sl", "@Today" ) + @" THEN 1 ELSE 0 END AS bit ) AS OfferedInApp
 FROM dbo.SundayServiceHold h
 INNER JOIN dbo.SundayServiceSlot sl ON sl.Id = h.SlotId
 LEFT JOIN dbo.[Schedule] sch ON sch.Id = sl.ScheduleId
 WHERE h.HoldToken = @HoldToken";
 
             var pHold = new SqlParameter( "@HoldToken", holdToken );
+            var pToday = new SqlParameter( "@Today", RockDateTime.Today );
 
-            var row = rockContext.Database.SqlQuery<SlotTimeRow>( sql, pHold ).FirstOrDefault();
+            var row = rockContext.Database.SqlQuery<SlotTimeRow>( sql, pHold, pToday ).FirstOrDefault();
             if ( row == null )
             {
                 return false;
             }
 
             // Oculto de la app entre el hold y la confirmacion = cerrado para reservas nuevas.
-            return !row.ShowInApp || IsSlotClosedForReservation( row.OccurrenceDate, row.ICalendarContent, row.DoorClosesMinutes, RockDateTime.Now );
+            return !row.OfferedInApp || IsSlotClosedForReservation( row.OccurrenceDate, row.ICalendarContent, row.DoorClosesMinutes, RockDateTime.Now );
         }
 
         private static TimeSpan? ExtractICalProperty( string iCal, string property )
@@ -1022,14 +1093,14 @@ WHERE r.Id = @ReservationId";
         }
 
         /// <summary>
-        /// Obtiene la lista de campus que tienen slots con disponibilidad en el rango de fechas.
+        /// Obtiene la lista de campus que tienen algún slot con lugares que la app ofrece hoy
+        /// (misma regla que <see cref="GetWeekSlotsRows"/>).
         /// </summary>
-        /// <param name="startDate">Fecha de inicio del rango (inclusiva).</param>
-        /// <param name="endDateExclusive">Fecha de fin del rango (exclusiva).</param>
+        /// <param name="today">Fecha de hoy.</param>
         /// <returns>
         /// Lista de campus formateada para dropdown, incluyendo una opción vacía inicial.
         /// </returns>
-        private List<CampusOptionBag> GetCampusOptionsWithAvailability( DateTime startDate, DateTime endDateExclusive )
+        private List<CampusOptionBag> GetCampusOptionsWithAvailability( DateTime today )
         {
             using ( var rockContext = new RockContext() )
             {
@@ -1048,18 +1119,17 @@ WHERE
         FROM dbo.SundayServiceSlot s
         WHERE s.IsActive = 1
           AND s.CampusId = c.Id
-          AND s.OccurrenceDate >= @StartDate
-          AND s.OccurrenceDate < @EndDate
+          AND s.OccurrenceDate >= @Today
+          AND " + SundayServiceCapacityAdmin.OfferedInAppSqlCondition( rockContext, "s", "@Today" ) + @"
           AND (s.Capacity - s.ReservedCount - s.HoldCount) > 0
     )
 ORDER BY
     c.[Order], c.[Name]";
 
-                var pStart = new SqlParameter( "@StartDate", startDate.Date );
-                var pEnd = new SqlParameter( "@EndDate", endDateExclusive.Date );
+                var pToday = new SqlParameter( "@Today", today.Date );
 
                 // Clase interna para mapear resultado SQL
-                var rows = rockContext.Database.SqlQuery<CampusRowWithAttr>( sql, pStart, pEnd ).ToList();
+                var rows = rockContext.Database.SqlQuery<CampusRowWithAttr>( sql, pToday ).ToList();
 
                 // Crear lista
                 var list = new List<CampusOptionBag>();
@@ -1125,9 +1195,20 @@ ORDER BY
             public List<CampusOptionBag> campuses { get; set; }
 
             /// <summary>
-            /// Reserva activa del usuario si existe.
+            /// Reservas activas del usuario: la del servicio normal y una por cada fecha especial (ordenadas por fecha).
             /// </summary>
-            public ActiveReservationBag activeReservation { get; set; }
+            public List<ActiveReservationBag> activeReservations { get; set; }
+
+            /// <summary>
+            /// Hay otro servicio que puede reservar sin reemplazar ninguna de sus reservas (ver GetReservationState).
+            /// </summary>
+            public bool canReserveAnother { get; set; }
+
+            /// <summary>
+            /// true = ya corre QREVENT_SundayService_ReservasEspeciales.sql: la reserva normal y las de cada fecha
+            /// especial se reemplazan por separado. false = una sola reserva activa, como antes.
+            /// </summary>
+            public bool separateSpecialReservations { get; set; }
         }
 
         /// <summary>
@@ -1205,6 +1286,11 @@ ORDER BY
             /// Indica si hay disponibilidad (available > 0).
             /// </summary>
             public bool isAvailable { get; set; }
+
+            /// <summary>
+            /// Servicio especial (categoría «Servicios especiales (Reservas)»): su grupo de reemplazo es su fecha.
+            /// </summary>
+            public bool isSpecial { get; set; }
         }
 
         /// <summary>
@@ -1404,6 +1490,11 @@ ORDER BY
             /// Nombre del horario.
             /// </summary>
             public string scheduleName { get; set; }
+
+            /// <summary>
+            /// Reserva de un servicio especial: convive con la del servicio normal (grupo = su fecha).
+            /// </summary>
+            public bool isSpecial { get; set; }
         }
 
         /// <summary>
@@ -1439,7 +1530,7 @@ ORDER BY
         public class SubscribeToReservationResponseBag
         {
             public bool subscribed { get; set; }
-            public string reservationCode { get; set; }
+            public List<string> reservationCodes { get; set; }
         }
 
         public class TodayCheckInBag
@@ -1463,9 +1554,13 @@ ORDER BY
         public class GetActiveReservationResponseBag
         {
             /// <summary>
-            /// Reserva activa del usuario o null si no tiene.
+            /// Reservas activas del usuario (ver InitBag.activeReservations).
             /// </summary>
-            public ActiveReservationBag activeReservation { get; set; }
+            public List<ActiveReservationBag> activeReservations { get; set; }
+
+            public bool canReserveAnother { get; set; }
+
+            public bool separateSpecialReservations { get; set; }
         }
 
         #endregion
@@ -1518,6 +1613,16 @@ ORDER BY
             public int ReservedCount { get; set; }
             public int HoldCount { get; set; }
             public int DoorClosesMinutes { get; set; }
+            public bool IsSpecial { get; set; }
+        }
+
+        /// <summary>
+        /// Fila de <see cref="HoldReplacesActiveReservation"/>: fecha y tipo del cupo de un hold.
+        /// </summary>
+        private class HoldGroupRow
+        {
+            public DateTime OccurrenceDate { get; set; }
+            public bool IsSpecial { get; set; }
         }
 
         /// <summary>
@@ -1528,7 +1633,9 @@ ORDER BY
             public DateTime OccurrenceDate { get; set; }
             public string ICalendarContent { get; set; }
             public int DoorClosesMinutes { get; set; }
-            public bool ShowInApp { get; set; }
+
+            /// <summary>Visible y dentro de su ventana hoy (<see cref="SundayServiceCapacityAdmin.OfferedInAppSqlCondition"/>).</summary>
+            public bool OfferedInApp { get; set; }
         }
 
         /// <summary>
@@ -1547,6 +1654,7 @@ ORDER BY
             public string ScheduleName { get; set; }
             public string ICalendarContent { get; set; }
             public int DoorClosesMinutes { get; set; }
+            public bool IsSpecial { get; set; }
         }
 
         /// <summary>

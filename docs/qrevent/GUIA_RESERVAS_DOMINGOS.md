@@ -61,7 +61,9 @@ Abajo, en **Programados**, están todos los especiales desde hoy con **Editar** 
 
 | Regla | Por qué |
 |---|---|
-| La app muestra los servicios de los **próximos 7 días** | Un especial se puede reservar desde 6 días antes |
+| La app muestra los servicios de los **próximos 7 días** | Un servicio se puede reservar desde 6 días antes |
+| Un **especial** puede aparecer antes (o después): «Aparece en la app desde» al crearlo o con **Editar** | Para abrir Nochebuena con semanas de anticipación. Vacío = los 6 días de siempre. Los normales no cambian |
+| Cada persona tiene su reserva del domingo **y además** una por cada fecha especial | Reservar Navidad no le quita su domingo. Cambiar de hora solo reemplaza dentro del mismo grupo (domingo por domingo, 24-dic por 24-dic) |
 | Si alguien llega antes de que abra la puerta, el escáner le dice a qué hora abre **su** servicio | Cada QR se valida con su propio servicio |
 | Dos puertas pueden estar abiertas a la vez | El escáner reconoce el servicio de cada reserva |
 | Después de su check-in, una persona no puede reservar otro servicio durante **30 min** | Regla de septiembre, para no apartar dos lugares |

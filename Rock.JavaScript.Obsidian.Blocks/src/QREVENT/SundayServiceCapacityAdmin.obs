@@ -276,6 +276,23 @@
                                             <input type="checkbox" v-model="fShow" :disabled="!config.doorColumnReady" />
                                             <span>Mostrar en la app de reservas <span class="caMuted">(la gente lo ve y puede reservar)</span></span>
                                         </label>
+                                        <template v-if="fShow">
+                                            <div class="caSpFields">
+                                                <div class="caField">
+                                                    <label class="caLabel">Aparece en la app desde <span class="caMuted">(opcional)</span></label>
+                                                    <input type="date" v-model="fVisibleFrom" :max="fDate || undefined" class="caInput" :disabled="!visibleFromReady" />
+                                                </div>
+                                            </div>
+                                            <div class="caSpHint notranslate">
+                                                <template v-if="!visibleFromReady">
+                                                    Aparece {{ registrationWindowDays - 1 }} días antes del servicio. Para elegir otra fecha, TI debe preparar la base de datos (script QREVENT_SundayService_ReservasEspeciales.sql).
+                                                </template>
+                                                <template v-else-if="!fVisibleFrom">
+                                                    Si lo dejas vacío, aparece como siempre: {{ registrationWindowDays - 1 }} días antes del servicio.
+                                                </template>
+                                                <button v-else type="button" class="caLinkBtn" @click="fVisibleFrom = ''">Como siempre ({{ registrationWindowDays - 1 }} días antes)</button>
+                                            </div>
+                                        </template>
                                         <div v-if="!fShow" class="caSpHint">
                                             No aparecerá en la página de reservas, pero la puerta lo leerá igual. Puedes mostrarlo después con «Editar».
                                         </div>
@@ -370,7 +387,7 @@
                                                 <span v-else-if="!s.showInApp" class="caBadge caBadgeHidden">Oculto en la app</span>
                                             </div>
                                             <div class="caMuted caSmall notranslate">
-                                                {{ s.reservedCount }} de {{ s.capacity }} reservados<template v-if="s.checkedInCount"> · {{ s.checkedInCount }} ingresaron</template><template v-if="s.timeText"> · Puerta de {{ doorRangeText(s) }}</template>
+                                                {{ s.reservedCount }} de {{ s.capacity }} reservados<template v-if="s.checkedInCount"> · {{ s.checkedInCount }} ingresaron</template><template v-if="s.timeText"> · Puerta de {{ doorRangeText(s) }}</template><template v-if="s.isActive && s.showInApp"> · En la app {{ appOpensText(s.visibleFrom || s.defaultVisibleFrom) }}</template>
                                             </div>
                                         </div>
                                         <div class="caSpCardActions">
@@ -397,6 +414,10 @@
                                                 <label class="caLabel">La puerta cierra a las</label>
                                                 <input type="time" step="300" v-model="editors[s.slotId].closeTime" class="caInput" :disabled="!config.doorColumnReady || !s.timeText" />
                                             </div>
+                                            <div v-if="s.isSpecial" class="caField">
+                                                <label class="caLabel">Aparece en la app desde</label>
+                                                <input type="date" v-model="editors[s.slotId].visibleFrom" :max="s.occurrenceDate" class="caInput" :disabled="!visibleFromEditable(editors[s.slotId])" />
+                                            </div>
                                         </div>
                                         <label class="caCheck">
                                             <input type="checkbox" v-model="editors[s.slotId].showInApp" :disabled="!config.doorColumnReady" />
@@ -406,6 +427,9 @@
                                         <div class="caEditorActions">
                                             <button type="button" class="caMiniBtn caMiniBtnSave" :disabled="rowBusy === s.slotId || !!editorError(s)" @click="saveEditor(s)">Guardar</button>
                                             <button type="button" class="caMiniBtn" :disabled="rowBusy === s.slotId || !config.doorColumnReady || !s.timeText" @click="normalEditor(s)">Puerta normal</button>
+                                            <button v-if="s.isSpecial" type="button" class="caMiniBtn" :disabled="rowBusy === s.slotId || !visibleFromEditable(editors[s.slotId])" @click="normalVisibleFromEditor(s)">
+                                                En la app como siempre
+                                            </button>
                                         </div>
                                     </div>
                                 </div>
@@ -413,7 +437,8 @@
                                 <details class="caHowTo">
                                     <summary>¿Cómo funciona?</summary>
                                     <ul>
-                                        <li>La app muestra los servicios de los próximos 7 días: un servicio especial se puede reservar desde 6 días antes.</li>
+                                        <li>La app muestra los servicios de los próximos 7 días: un servicio se puede reservar desde 6 días antes. En un servicio especial puedes elegir otra fecha en «Aparece en la app desde» (al crearlo o con «Editar»); los servicios normales siguen igual.</li>
+                                        <li>Cada persona conserva su reserva del domingo y además puede tener una de cada fecha especial (p. ej. Nochebuena). Cambiar de hora dentro del mismo día especial reemplaza la anterior de ese día.</li>
                                         <li>«Mostrar en la app» decide si la gente lo ve en la página de reservas. Si está oculto, nadie nuevo puede reservar, pero quien ya reservó entra igual con su QR.</li>
                                         <li>La puerta normalmente abre 15 min antes y cierra 1 h 20 min después del inicio. Se puede cambiar en cada servicio (también en los normales, desde «Semana normal» → Editar).</li>
                                         <li>Si alguien llega antes de que abra la puerta, el escáner le dice a qué hora abre su servicio.</li>
@@ -555,6 +580,10 @@
                                                 <label class="caLabel">La puerta cierra a las</label>
                                                 <input type="time" step="300" v-model="editors[s.slotId].closeTime" class="caInput" :disabled="!config.doorColumnReady || !s.timeText" />
                                             </div>
+                                            <div v-if="s.isSpecial" class="caField">
+                                                <label class="caLabel">Aparece en la app desde</label>
+                                                <input type="date" v-model="editors[s.slotId].visibleFrom" :max="s.occurrenceDate" class="caInput" :disabled="!visibleFromEditable(editors[s.slotId])" />
+                                            </div>
                                         </div>
                                         <label class="caCheck">
                                             <input type="checkbox" v-model="editors[s.slotId].showInApp" :disabled="!config.doorColumnReady" />
@@ -565,6 +594,9 @@
                                         <div class="caEditorActions">
                                             <button type="button" class="caMiniBtn caMiniBtnSave" :disabled="rowBusy === s.slotId || !!editorError(s)" @click="saveEditor(s)">Guardar</button>
                                             <button type="button" class="caMiniBtn" :disabled="rowBusy === s.slotId || !config.doorColumnReady || !s.timeText" @click="normalEditor(s)">Puerta normal</button>
+                                            <button v-if="s.isSpecial" type="button" class="caMiniBtn" :disabled="rowBusy === s.slotId || !visibleFromEditable(editors[s.slotId])" @click="normalVisibleFromEditor(s)">
+                                                En la app como siempre
+                                            </button>
                                         </div>
                                     </div>
                                     </div>
@@ -612,6 +644,8 @@ type InitBag = {
     endDate: string;
     /** false = falta el script SlotSettings: puerta 15/80 fija y todo visible en la app. */
     doorColumnReady: boolean;
+    /** false = falta QREVENT_SundayService_ReservasEspeciales.sql: sin «Aparece en la app desde». */
+    specialReservationsReady: boolean;
     defaultDoorOpensMinutes: number;
     maxDoorOpensMinutes: number;
     doorClosesMinutes: number;
@@ -643,6 +677,12 @@ type SlotBag = {
     doorIsCustom: boolean;
     /** false = no aparece en la app de reservas (la puerta lo sigue aceptando). */
     showInApp: boolean;
+    /** Fecha del servicio (yyyy-MM-dd). */
+    occurrenceDate: string;
+    /** Servicio especial: fecha propia desde la que se ve en la app (yyyy-MM-dd); "" = la de omisión. */
+    visibleFrom: string;
+    /** Desde cuándo se ve en la app sin fecha propia (yyyy-MM-dd); la calcula el servidor. */
+    defaultVisibleFrom: string;
     draftCapacity: number;
 };
 
@@ -1368,6 +1408,13 @@ const minClose = config.minDoorClosesMinutes || 15;
 const maxClose = config.maxDoorClosesMinutes || 360;
 const registrationWindowDays = config.registrationWindowDays || 7;
 const todayIso = config.todayIso || toIso(new Date());
+/** «Aparece en la app desde» solo existe si ya se corrió el script de reservas especiales. */
+const visibleFromReady = !!config.specialReservationsReady;
+
+/** La fecha de aparición se edita (y se valida y envía) solo si existe y el servicio se muestra en la app. */
+function visibleFromEditable(e: { showInApp: boolean }): boolean {
+    return visibleFromReady && e.showInApp;
+}
 
 // ---- Utilidades de hora ----
 
@@ -1394,6 +1441,22 @@ function minutesToInput(min: number): string {
 function longDate(d: Date): string {
     const text = d.toLocaleDateString("es-GT", { weekday: "long", day: "numeric", month: "long" });
     return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Desde cuándo la app muestra un servicio sin fecha propia: mismo cálculo que DefaultVisibleFrom del servidor. */
+function defaultVisibleFromOf(dateIso: string): string {
+    const d = parseIso(dateIso);
+    if (!d) {
+        return "";
+    }
+    d.setDate(d.getDate() - (registrationWindowDays - 1));
+    return toIso(d);
+}
+
+/** «desde hoy» o «desde el viernes, 18 de diciembre»: cuándo aparece un servicio en la app. */
+function appOpensText(iso: string): string {
+    const d = parseIso(iso);
+    return !d || iso <= todayIso ? "desde hoy" : `desde el ${longDate(d).toLowerCase()}`;
 }
 
 /** «13:45 a 15:20»: ventana de la puerta de un servicio. */
@@ -1430,7 +1493,8 @@ function doorWindowError(start: number, opensBefore: number, closesAfter: number
 
 // ---- Editor de un servicio (lista de la semana y programados) ----
 
-type SlotEditor = { capacity: number; openTime: string; closeTime: string; showInApp: boolean };
+/** visibleFrom: fecha efectiva en el editor (la propia o la de omisión); "" = la de omisión. */
+type SlotEditor = { capacity: number; openTime: string; closeTime: string; showInApp: boolean; visibleFrom: string };
 
 const editors = ref<Record<number, SlotEditor>>({});
 
@@ -1445,7 +1509,8 @@ function toggleEditor(s: SlotBag): void {
             capacity: s.capacity,
             openTime: start === null ? "" : minutesToInput(start - s.doorOpensMinutes),
             closeTime: start === null ? "" : minutesToInput(start + s.doorClosesMinutes),
-            showInApp: s.showInApp
+            showInApp: s.showInApp,
+            visibleFrom: s.visibleFrom || s.defaultVisibleFrom
         };
     }
     editors.value = copy;
@@ -1468,6 +1533,14 @@ function normalEditor(s: SlotBag): void {
     e.closeTime = minutesToInput(start + defaultClose);
 }
 
+/** «Como siempre»: el servicio especial vuelve a aparecer en la app con la ventana normal (se guarda con «Guardar»). */
+function normalVisibleFromEditor(s: SlotBag): void {
+    const e = editors.value[s.slotId];
+    if (e) {
+        e.visibleFrom = s.defaultVisibleFrom;
+    }
+}
+
 function editorError(s: SlotBag): string | null {
     const e = editors.value[s.slotId];
     if (!e) {
@@ -1478,6 +1551,10 @@ function editorError(s: SlotBag): string | null {
     }
     if (Number(e.capacity) < s.reservedCount + s.holdCount) {
         return `No puede haber menos de ${s.reservedCount + s.holdCount} lugares: ya están tomados.`;
+    }
+    // Solo cuenta si el campo se puede editar: si no, está deshabilitado y no se envía.
+    if (s.isSpecial && visibleFromEditable(e) && e.visibleFrom > s.occurrenceDate) {
+        return "El servicio debe aparecer en la app a más tardar el mismo día del servicio.";
     }
     const start = timeToMinutes(s.timeText);
     if (start === null || !config.doorColumnReady) {
@@ -1520,6 +1597,13 @@ async function saveEditor(s: SlotBag): Promise<void> {
         bag.showInApp = e.showInApp;
     }
 
+    // Fecha propia de aparición (solo especiales con el campo editable; si no, no se toca).
+    // Vacía o igual a la de omisión = sin fecha propia ("").
+    const visibleFrom = e.visibleFrom === s.defaultVisibleFrom ? "" : e.visibleFrom;
+    if (s.isSpecial && visibleFromEditable(e) && visibleFrom !== s.visibleFrom) {
+        bag.visibleFrom = visibleFrom;
+    }
+
     if (Object.keys(bag).length === 1) {
         closeEditor(s.slotId);
         return;
@@ -1537,6 +1621,9 @@ async function saveEditor(s: SlotBag): Promise<void> {
             s.doorClosesMinutes = closes;
             s.doorIsCustom = opens !== defaultDoor || closes !== defaultClose;
             s.showInApp = e.showInApp;
+            if ("visibleFrom" in bag) {
+                s.visibleFrom = visibleFrom;
+            }
             closeEditor(s.slotId);
             showToast("success", "Cambios guardados.");
             void loadUpcomingSpecials();
@@ -1583,6 +1670,8 @@ const fCap = ref<number>(0);
 const fOpensMin = ref<number>(defaultDoor);
 const fClosesMin = ref<number>(defaultClose);
 const fShow = ref<boolean>(true);
+/** Desde qué día se ve en la app (yyyy-MM-dd); "" = como siempre (ventana normal). */
+const fVisibleFrom = ref<string>("");
 const fDaySlots = ref<KeepSlot[]>([]);
 const fDayBusy = ref<boolean>(false);
 let fDayRequest = 0;
@@ -1631,6 +1720,9 @@ const fDateLong = computed<string>(() => {
     return d ? longDate(d) : "";
 });
 
+/** Fecha en que aparecerá en la app: la elegida o, sin elegir, la de la ventana normal. */
+const fAppFrom = computed<string>(() => fVisibleFrom.value || defaultVisibleFromOf(fDate.value));
+
 const fNameHasTime = computed<boolean>(() => /\d{1,2}\s*:\s*\d{2}/.test(fName.value || ""));
 
 const fFinalName = computed<string>(() => {
@@ -1670,6 +1762,9 @@ const fMissing = computed<string | null>(() => {
     if (fDoorError.value) {
         return `${fDoorError.value} (paso 3)`;
     }
+    if (fShow.value && fVisibleFrom.value > fDate.value) {
+        return "Debe aparecer en la app a más tardar el mismo día del servicio (paso 4).";
+    }
     if (!config.doorColumnReady && (fDoorIsCustom.value || !fShow.value)) {
         return "Para cambiar la puerta o la visibilidad falta preparar la base de datos (ver el aviso de arriba).";
     }
@@ -1691,10 +1786,7 @@ const fSummary = computed<string[]>(() => {
     lines.push(`«${fFinalName.value}» · ${longDate(d)} · ${fCap.value} lugares.`);
 
     if (fShow.value) {
-        const opens = new Date(d.getTime());
-        opens.setDate(opens.getDate() - (registrationWindowDays - 1));
-        const opensText = toIso(opens) <= todayIso ? "desde hoy" : `desde el ${longDate(opens).toLowerCase()}`;
-        lines.push(`Se podrá reservar en la app ${opensText} hasta las ${close}.`);
+        lines.push(`Se podrá reservar en la app ${appOpensText(fAppFrom.value)} hasta las ${close}.`);
     }
     else {
         lines.push("No aparecerá en la app de reservas (nadie podrá reservar); la puerta lo leerá igual.");
@@ -1716,6 +1808,7 @@ function openForm(): void {
     fName.value = "";
     fCap.value = 0;
     fShow.value = true;
+    fVisibleFrom.value = "";
     resetFormDoor();
     fDaySlots.value = [];
     formError.value = "";
@@ -1792,7 +1885,8 @@ async function createSpecial(): Promise<void> {
                 capacity: Number(fCap.value),
                 doorOpensMinutes: fOpensMin.value === defaultDoor ? null : fOpensMin.value,
                 doorClosesMinutes: fClosesMin.value === defaultClose ? null : fClosesMin.value,
-                showInApp: fShow.value
+                showInApp: fShow.value,
+                visibleFrom: fShow.value ? fVisibleFrom.value : ""
             }
         });
 
@@ -2559,7 +2653,7 @@ onBeforeUnmount(() => {
     border: 1px dashed rgba(37,99,235,.30);
 }
 .caEditorInList { margin-top: 4px; }
-.caEditorFields { display: grid; grid-template-columns: repeat(3, minmax(0, 170px)); gap: 12px; align-items: end; }
+.caEditorFields { display: grid; grid-template-columns: repeat(4, minmax(0, 170px)); gap: 12px; align-items: end; }
 .caEditorActions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 
 @media (max-width: 720px) {

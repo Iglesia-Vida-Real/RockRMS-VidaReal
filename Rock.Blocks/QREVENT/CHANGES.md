@@ -1,6 +1,6 @@
 # QREVENT — Modulo de Check-in con QR (Backend)
 
-Última actualización: 2026-11-20 (servicios especiales, ver la última sección)
+Última actualización: 2026-12-02 (servicios especiales: fecha propia en la app, ver la última sección)
 
 ## Que es QREVENT
 
@@ -996,3 +996,88 @@ No habrá»), los desactivados se muestran como información y el formulario **s
    sitio). Si el DLL sube antes que el SQL, todo funciona con 15/80/visible y la pantalla avisa.
 3. Smoke test: crear un especial de prueba oculto, verlo en «Programados», confirmar que no sale en la app,
    desactivarlo.
+
+---
+
+## 2026-12-02 — Servicios especiales: reserva propia y fecha de aparición en la app
+
+Pedidos de Fredy Ramirez (2026-12-02):
+1. Los especiales (Navidad) deben poder aparecer en la app desde una fecha elegida, no solo 6 días antes; los
+   normales siguen con la ventana de 7 días.
+2. La reserva del domingo normal se mantiene y además se puede reservar un especial: **una reserva activa normal + una
+   por cada fecha especial** (decisión del 2-dic). Cambiar de hora dentro del mismo grupo reemplaza.
+
+**BD** (`Dev Tools/Sql/QREVENT_SundayService_ReservasEspeciales.sql`, idempotente; sin él el DLL funciona como antes):
+- `SundayServiceSlot.AppVisibleFromDate` (DATE NULL): «Aparece en la app desde». NULL = ventana normal.
+- `SundayServiceReservation.SpecialDate` (DATE NULL): fecha del especial; NULL = normal. Backfill de las reservas
+  que ya existían en especiales.
+- Índice único `UX_SundayServiceReservation_ActivePersonAliasGroup (PersonAliasId, SpecialDate) WHERE Status = 1`
+  reemplaza a `UX_..._ActivePersonAlias`. Los NULL cuentan como iguales: una sola normal activa.
+- `sp_SundayServiceReservationConfirm`: paso 2b calcula el grupo del cupo destino; el paso 6 solo cancela las activas
+  del mismo grupo; el INSERT guarda `SpecialDate`. El resto es idéntico a la versión de `PersonAlias_Step1.sql`.
+
+**`SundayServiceCapacityAdmin`:**
+- `SchemaCheck` generaliza la detección de columnas (antes solo `SlotSettingsColumnsExist`, con su propio lock);
+  `SpecialReservationsColumnsExist` detecta el script nuevo.
+- Una regla para la app: `OfferedInAppSqlCondition` = visible y `COALESCE( AppVisibleFromDate, OccurrenceDate − 6 )
+  <= hoy`. `DefaultAppWindowDays = 7` reemplaza a `DefaultWeekDaysWindow` del registro y al `7` fijo del `InitBag`.
+- `IsSpecialSqlExpression`: la misma regla de «especial» que el SP, compartida con el registro.
+- `GetSlots` / `GetUpcomingSpecialServices` devuelven `occurrenceDate`, `visibleFrom`, `defaultVisibleFrom`; mapeo en
+  `ToSlotBag<T>` (antes duplicado). `UpdateSlot` acepta `visibleFrom` (null = no cambia, "" = como siempre) solo en
+  especiales; `CreateSpecialService` también. Validación: a más tardar el día del servicio y no más de
+  `MaxSpecialServiceDaysAhead` (400) días antes; igual a la fecha de omisión = NULL. `InitBag.specialReservationsReady`.
+
+**`SundayServiceRegistration`:**
+- `GetActiveReservationsInternal` devuelve **todas** las activas no cerradas, con `isSpecial`, ordenadas por fecha.
+- `GetReservationState` (arranque y `GetActiveReservation`): reservas + `canReserveAnother` (hay un cupo ofrecido,
+  abierto y con lugar en un grupo donde no tiene reserva) + `separateSpecialReservations` (script corrido).
+- `GetWeekSlotsRows` trae `IsSpecial` y acepta sede null (para `canReserveAnother`). La lista de sedes y las
+  revalidaciones al apartar y confirmar usan la misma regla de ventana (nadie aparta antes de la fecha de aparición).
+- `SubscribeToReservation`: canales de **todas** las reservas activas de hoy (antes TOP 1).
+
+**Primera versión descartada el mismo día:** la fecha de aparición se guardó primero como atributo de Rock en el
+Schedule, para no tocar la BD. Al decidirse que la regla de reservas sí exige script, se pasó a la columna del cupo:
+quedó sin la creación del atributo en tiempo de ejecución, su caché, la transacción ni la concurrencia (la revisión
+independiente había encontrado riesgos justamente ahí; ver `GUIA_PROXIMO_UPGRADE.md`, lección 43).
+
+### Verificación (2026-12-02, rama `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`, 6229 + `Rock19Test`)
+
+- Script corrido dos veces: la segunda no cambia nada (1, 1, 1, 0, 1).
+- `Rock.Blocks` 0 errores sin advertencias en QREVENT; `vue-tsc` de QREVENT sin errores; bundles regenerados.
+- App (860), como usuario: sin reservas lista todo; reserva domingo 9:00 → «Reservar otro servicio» lista solo los
+  especiales → reserva Navidad 13:00 → «Tus reservas» con selector; «Cambiar horario» en Navidad lista solo el 24-dic y
+  avisa «reemplaza la de … 13:00»; al confirmar 17:00 la de 13:00 queda Status 2 y **la del domingo sigue activa**;
+  «Cambiar horario» en el domingo lista solo normales; cancelar Navidad deja el domingo. Contadores de cupo correctos.
+- BD: insertar a mano una segunda normal activa → rechazada por el índice; una especial junto a la normal → aceptada
+  (transacción revertida).
+- Peticiones a mano: apartar un especial antes de su fecha → `-4`; un normal fuera de la ventana → `-4`; `UpdateSlot`
+  con fecha en un normal, posterior al servicio, mal formada o 400+ días antes → 400.
+- `ExceptionLog`: solo los correos de confirmación que no salen (SMTP aislado). Datos de prueba cancelados o
+  desactivados (solo BD local).
+- Compatibilidad: las APIs de Rock que usa el módulo son las mismas en 19.8.1, 19.9.0, `upstream/hotfix-19.10` y
+  `upstream/develop` (2026-12-02). El cambio solo toca archivos propios.
+
+### Revisión independiente (2026-12-02) y correcciones
+
+Un segundo agente revisó el cambio completo sin conocer las conclusiones propias. Cada hallazgo se verificó en el
+código o en la BD antes de aceptarlo:
+
+| # | Hallazgo | Qué se hizo |
+|---|---|---|
+| 1 | **Importante.** Con el selector de reservas la tarjeta ya no se desmonta; el traductor congela los textos que tradujo (trampa 4) y podía mostrar el horario de una reserva junto al QR de otra | `:key="activeReservation.reservationId"` en la tarjeta: se vuelve a montar al cambiar. Probado: cada pestaña muestra su horario y su QR |
+| 2 | Si fallaba el lote del índice, el lote siguiente instalaba igual el SP nuevo (sqlcmd sin `-b` e `Invoke-SqlDesdeWeb` siguen) | Lote «candado» antes del SP con `SET NOEXEC ON`; `-b` en la línea de comando del encabezado |
+| 3 | Volver a correr `PersonAlias_Step1`, `Hardening` o `StoredProcedures_DB` reinstala el SP viejo | Aviso en el encabezado del script y en `Dev Tools/Sql/CHANGES.md` |
+| 4 | El C# decidía el grupo de una reserva por la categoría actual del horario; el SP, por `SpecialDate` guardado | Con el script, `isSpecial` de una reserva sale de `r.SpecialDate IS NOT NULL` |
+| 5 | «Reservar otro servicio nunca reemplaza» solo lo garantizaba la pantalla (dos dispositivos, lista vieja) | `ConfirmReservation`: con `esReemplazo = false`, si el cupo del hold es del grupo de una reserva vigente → `-3` (`HoldReplacesActiveReservation`, misma regla `ReplaceGroupKey` que la pantalla). Probado: `-3`; como reemplazo → `1` |
+| 6 | La reversa recreaba el índice viejo, que falla con las reservas pasadas en Status 1 | Reversa nueva **sin tocar datos**: volver a DLL y bundles anteriores y al SP viejo; columnas e índice nuevo se quedan. (Una primera corrección proponía cerrar las reservas pasadas: se descartó porque cambiaría los «No vinieron» de las métricas) |
+| 7 | En «Reservar otro servicio» una sede sin otros servicios decía «No hay horarios esta semana» | Mensaje propio: «Esta sede no tiene otros servicios para reservar». El costo de `GetReservationState` se aceptó (tablas chicas) |
+| — | Preexistentes, sin cambio: posible deadlock si una persona confirma dos veces a la vez en el mismo grupo cruzando cupos (`-99`, reintentar); el `-5` tras el check-in también frena reservar otro servicio durante la bienvenida | Anotados |
+
+Re-verificación: script con el candado corrido de nuevo (sin cambios); `Rock.Blocks`, `vue-tsc` y bundles sin errores;
+reservas por las acciones del bloque: especial nueva `1`, normal nueva `1`, misma fecha especial sin marcar reemplazo
+`-3`, como reemplazo `1` (la del domingo sigue); pestañas con horario y QR correctos; datos de prueba limpios.
+
+### Pendiente
+
+- **Despliegue** (con aprobación): 1) el SQL (fuera de horario de reservas), 2) `Rock.Blocks.dll` + los dos bundles
+  (`SundayServiceCapacityAdmin.obs.js`, `SundayServiceRegistration.obs.js`) juntos.

@@ -255,3 +255,17 @@ En prod dio cero huerfanas el 2026-09-04.
 - `Rock.Blocks/QREVENT/SundayServiceRegistration.cs` — manda `@PersonAliasId` y lee por conjunto de alias
 - `Rock.Blocks/QREVENT/ReservationScanner.cs` — resuelve el nombre por alias con respaldo a `PersonId`
 - Registro del despliegue y binarios: `Dev Tools/Deploy/SundayService_PersonAlias/README.md`
+
+## QREVENT_SundayService_ReservasEspeciales.sql (2026-12-02)
+
+Reserva del servicio normal + una por cada fecha de servicio especial, y «Aparece en la app desde» por cupo.
+Agrega `SundayServiceSlot.AppVisibleFromDate` y `SundayServiceReservation.SpecialDate` (DATE NULL), marca las
+reservas existentes de especiales, cambia el índice único de reservas activas a `(PersonAliasId, SpecialDate)` y
+redefine `sp_SundayServiceReservationConfirm` para reemplazar solo dentro del mismo grupo (el resto igual a
+`PersonAlias_Step1.sql`). Idempotente; reversa en el encabezado. Probado en `Rock19Test` con `sqlcmd -I` (dos
+corridas) y con `Dev Tools/Upgrade/Invoke-SqlDesdeWeb.ps1` (0 errores). Detalle y pruebas:
+`Rock.Blocks/QREVENT/CHANGES.md`, sección del 2026-12-02.
+
+**Ojo (2026-12-02):** `QREVENT_SundayService_PersonAlias_Step1.sql`, `_Hardening.sql` y `_StoredProcedures_DB.sql` también
+crean `sp_SundayServiceReservationConfirm`. Si se corre alguno después de `QREVENT_SundayService_ReservasEspeciales.sql`,
+vuelve el SP viejo (una sola reserva activa, `SpecialDate` NULL): correr de nuevo `ReservasEspeciales.sql` enseguida.

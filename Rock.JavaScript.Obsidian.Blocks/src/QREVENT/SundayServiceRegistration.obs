@@ -68,9 +68,28 @@
                                 </div>
                             </div>
 
-                            <div v-else-if="activeReservation && !replacing" class="card ssCard">
+                            <!-- :key vuelve a montar la tarjeta al cambiar de reserva: el traductor congela los
+                                 textos que ya tradujo (trampa 4) y quedarían los datos de otra reserva junto al QR. -->
+                            <div v-else-if="activeReservation && !replacing" :key="activeReservation.reservationId" class="card ssCard">
                                 <div class="card-body">
-                                    <div class="ssCardTitle">Tu reserva activa</div>
+                                    <div class="ssCardTitle notranslate">{{ activeReservations.length > 1 ? "Tus reservas" : "Tu reserva activa" }}</div>
+
+                                    <!-- Con varias reservas (domingo + servicio especial) se elige cuál mostrar. -->
+                                    <div v-if="activeReservations.length > 1" class="ssResTabs notranslate" role="tablist">
+                                        <button
+                                            v-for="r in activeReservations"
+                                            :key="r.reservationId"
+                                            type="button"
+                                            role="tab"
+                                            class="ssResTab"
+                                            :class="{ isActive: r.reservationId === activeReservation.reservationId }"
+                                            :aria-selected="r.reservationId === activeReservation.reservationId"
+                                            :disabled="busy"
+                                            @click="shownReservationId = r.reservationId">
+                                            <span class="ssResTabName">{{ r.scheduleName }}</span>
+                                            <span class="ssResTabDate">{{ shortDateText(r.occurrenceDate) }}</span>
+                                        </button>
+                                    </div>
 
                                     <div class="ssSummaryCard">
                                         <div class="ssSummaryRow">
@@ -114,6 +133,11 @@
                                             Cambiar horario
                                         </RockButton>
 
+                                        <!-- Otro servicio sin perder esta reserva (p. ej. Navidad además del domingo). -->
+                                        <RockButton v-if="canReserveAnother" btnType="default" @click="startAddFlow" :disabled="busy" style="width: 100%;">
+                                            Reservar otro servicio
+                                        </RockButton>
+
                                         <a v-if="!busy" href="#" class="ssBackLink" @click.prevent="openCancelModal">Cancelar reserva</a>
                                     </div>
                                 </div>
@@ -147,7 +171,7 @@
 
                                         <div class="ssNav ssNavSingle">
                                             <RockButton v-if="replacing" btnType="default" @click="cancelReplaceFlow" :disabled="busy">
-                                                Volver a mi reserva
+                                                <span class="notranslate">{{ activeReservations.length > 1 ? "Volver a mis reservas" : "Volver a mi reserva" }}</span>
                                             </RockButton>
                                         </div>
                                     </div>
@@ -213,7 +237,12 @@
                                         </div>
 
                                         <div v-if="!weekBusy && !weekError && availableDays.length === 0" class="text-muted ssSmall">
-                                            No hay horarios para esta sede esta semana. Prob&aacute; con otra sede o volv&eacute; a intentar m&aacute;s tarde.
+                                            <template v-if="replacing && replaceGroup === null">
+                                                Esta sede no tiene otros servicios para reservar. Prob&aacute; con otra sede.
+                                            </template>
+                                            <template v-else>
+                                                No hay horarios para esta sede esta semana. Prob&aacute; con otra sede o volv&eacute; a intentar m&aacute;s tarde.
+                                            </template>
                                         </div>
 
                                         <div v-else-if="!weekBusy && !weekError && !hasSelectableSlot" class="text-muted ssSmall">
@@ -269,6 +298,11 @@
                                                 <div class="ssLabel">Cantidad</div>
                                                 <div class="ssVal">{{ quantity }}</div>
                                             </div>
+                                        </div>
+
+                                        <!-- Solo «Cambiar horario» llega aquí con una reserva del mismo grupo. -->
+                                        <div v-if="replacedReservation" class="ssReplaceNote notranslate">
+                                            Esta reserva reemplaza la de {{ replacedReservation.scheduleName }} ({{ shortDateText(replacedReservation.occurrenceDate) }}).
                                         </div>
 
                                         <!-- Barra de progreso del hold -->
@@ -422,6 +456,8 @@ type SlotBag = {
     holdCount: number;
     available: number;
     isAvailable: boolean;
+    /** Servicio especial: su grupo de reemplazo es su fecha (ver groupKey). */
+    isSpecial: boolean;
 };
 
 type DaySlotsBag = {
@@ -455,6 +491,7 @@ type ActiveReservationBag = {
     occurrenceDateText: string;
     scheduleId: number | null;
     scheduleName: string;
+    isSpecial: boolean;
 };
 
 type TodayCheckInBag = {
@@ -467,11 +504,18 @@ type TodayCheckInBag = {
     visibleForSeconds: number;
 };
 
-type InitBag = {
+/** Reservas activas (normal + una por fecha especial) y si puede reservar otro servicio sin reemplazar. */
+type ReservationStateBag = {
+    activeReservations: ActiveReservationBag[];
+    canReserveAnother: boolean;
+    /** false = la BD todavía no separa normal y especiales: una sola reserva activa, como antes. */
+    separateSpecialReservations: boolean;
+};
+
+type InitBag = ReservationStateBag & {
     notLogged: boolean;
     statusHtml: string;
     campuses: CampusOptionBag[];
-    activeReservation: ActiveReservationBag | null;
     todayCheckIn: TodayCheckInBag | null;
 };
 
@@ -500,7 +544,43 @@ const holdUpdating = ref<boolean>(false);
 const statusHtml = ref<string>(config.statusHtml || "");
 
 const campusOptions = ref<CampusOptionBag[]>(config.campuses || []);
-const activeReservation = ref<ActiveReservationBag | null>(config.activeReservation || null);
+
+// ---- Reservas activas ----
+// Una persona puede tener la reserva del servicio normal y una por cada fecha de servicio
+// especial (sp_SundayServiceReservationConfirm reemplaza solo dentro del mismo grupo).
+const activeReservations = ref<ActiveReservationBag[]>(config.activeReservations || []);
+const canReserveAnother = ref<boolean>(!!config.canReserveAnother);
+const separateSpecialReservations = ref<boolean>(!!config.separateSpecialReservations);
+
+/** Reserva que muestra la tarjeta; con varias se elige arriba. Si ya no existe, la primera. */
+const shownReservationId = ref<number | null>(null);
+const activeReservation = computed<ActiveReservationBag | null>(() =>
+    activeReservations.value.find(r => r.reservationId === shownReservationId.value) ?? activeReservations.value[0] ?? null);
+
+function applyReservationState(state: ReservationStateBag): void {
+    activeReservations.value = state.activeReservations || [];
+    canReserveAnother.value = !!state.canReserveAnother;
+    separateSpecialReservations.value = !!state.separateSpecialReservations;
+}
+
+/** Grupo de reemplazo: misma regla que el SP de confirmar (ReplaceGroupKey en el servidor). */
+function groupKey(isSpecial: boolean, occurrenceDate: string): string {
+    return separateSpecialReservations.value && isSpecial ? occurrenceDate : "";
+}
+
+/** Reserva activa que se reemplazaría al confirmar ese horario (la de su mismo grupo), o null. */
+function reservationReplacedBy(slot: { isSpecial: boolean; occurrenceDate: string }): ActiveReservationBag | null {
+    const group = groupKey(slot.isSpecial, slot.occurrenceDate);
+    return activeReservations.value.find(r => groupKey(r.isSpecial, r.occurrenceDate) === group) ?? null;
+}
+
+/** «dom 6 dic»: fecha corta para el selector de reservas. */
+function shortDateText(iso: string): string {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    if (!m) return iso;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return d.toLocaleDateString("es-GT", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
+}
 
 // ---- Check-in en vivo (RealTime) ----
 // La persona tiene esta página abierta en el WebView, mostrando el QR al kiosko.
@@ -539,7 +619,7 @@ function showCheckIn(bag: TodayCheckInBag | null): void {
 showCheckIn(config.todayCheckIn || null);
 type SundayTopic = Awaited<ReturnType<typeof getTopic>>;
 let sundayTopic: SundayTopic | null = null;
-let subscribedCode: string | null = null;
+let subscribedCodes: string[] = [];
 
 /**
  * Primer nombre + primer apellido, para que el saludo quepa en una linea de movil.
@@ -566,9 +646,9 @@ const checkedInTimeText = computed<string>(() => {
 
 function onReservationCheckedIn(bag: TodayCheckInBag): void {
     if (!bag || !bag.reservationCode) return;
-    // Solo si es la reserva que esta pantalla muestra (o la última suscrita).
-    const mine = activeReservation.value?.reservationCode || subscribedCode;
-    if (mine && bag.reservationCode.toUpperCase() !== mine.toUpperCase()) return;
+    // Solo si es una de las reservas de esta persona (o de las suscritas).
+    const mine = [...activeReservations.value.map(r => r.reservationCode), ...subscribedCodes].map(c => c.toUpperCase());
+    if (mine.length > 0 && !mine.includes(bag.reservationCode.toUpperCase())) return;
     showCheckIn(bag);
     if (navigator.vibrate) {
         try { navigator.vibrate(120); } catch { /* sin soporte */ }
@@ -577,14 +657,14 @@ function onReservationCheckedIn(bag: TodayCheckInBag): void {
 
 async function subscribeToReservation(): Promise<void> {
     if (!sundayTopic || !sundayTopic.connectionId) return;
-    if (!activeReservation.value) { subscribedCode = null; return; }
+    if (activeReservations.value.length === 0) { subscribedCodes = []; return; }
     try {
-        const res = await invokeBlockAction<{ subscribed: boolean; reservationCode: string | null }>("SubscribeToReservation", {
+        const res = await invokeBlockAction<{ subscribed: boolean; reservationCodes: string[] | null }>("SubscribeToReservation", {
             bag: { connectionId: sundayTopic.connectionId }
         });
-        subscribedCode = res.isSuccess && res.data?.subscribed ? (res.data.reservationCode || null) : null;
+        subscribedCodes = res.isSuccess && res.data?.subscribed ? (res.data.reservationCodes || []) : [];
     } catch {
-        subscribedCode = null;
+        subscribedCodes = [];
     }
 }
 
@@ -607,8 +687,8 @@ function localTodayIso(): string {
 // reservar no abre ninguna conexión. Así el costo sostenido en el servidor es
 // proporcional a la gente que está en la puerta, no a la que visita la página.
 function shouldHoldRealTime(): boolean {
-    const r = activeReservation.value;
-    return !!r && r.occurrenceDate === localTodayIso();
+    const today = localTodayIso();
+    return activeReservations.value.some(r => r.occurrenceDate === today);
 }
 
 let connecting = false;
@@ -648,8 +728,8 @@ function onVisibilityChange(): void {
 }
 
 // Al confirmar o cambiar de reserva: conectar si hoy es el día, y suscribirse a la nueva.
-// Al cancelar, subscribeToReservation deja subscribedCode en null (no hay canal que unir).
-watch(() => activeReservation.value?.reservationCode ?? null, () => {
+// Al cancelar la última, subscribeToReservation deja subscribedCodes vacío (no hay canal que unir).
+watch(() => activeReservations.value.map(r => r.reservationCode).join(","), () => {
     if (sundayTopic) {
         void subscribeToReservation();
     }
@@ -657,7 +737,10 @@ watch(() => activeReservation.value?.reservationCode ?? null, () => {
         void ensureRealTime();
     }
 });
+/** Pasos abiertos sobre reservas que ya tiene («Cambiar horario» o «Reservar otro servicio»). */
 const replacing = ref<boolean>(false);
+/** Grupo que cambia «Cambiar horario»; null = «Reservar otro servicio», que nunca reemplaza. */
+const replaceGroup = ref<string | null>(null);
 
 const step = ref<number>(1);
 
@@ -982,13 +1065,24 @@ const campusNameSelected = computed<string>(() => {
     return found?.text || "";
 });
 
+/**
+ * ¿El horario entra en los pasos abiertos? Sin reservas, todos. «Cambiar horario»: solo los de su
+ * mismo grupo (normal por normal, o la misma fecha especial). «Reservar otro servicio»: solo los
+ * de grupos donde todavía no tiene reserva, para que nunca reemplace sin querer.
+ */
+function isSlotInFlow(s: SlotBag): boolean {
+    if (!replacing.value) return true;
+    if (replaceGroup.value !== null) return groupKey(s.isSpecial, s.occurrenceDate) === replaceGroup.value;
+    return !reservationReplacedBy(s);
+}
+
 const availableDays = computed<DaySlotsViewBag[]>(() => {
     return (days.value || [])
         .map(d => ({
             ...d,
             // Se listan todos los horarios: el lleno queda visible y deshabilitado
             // en lugar de desaparecer, para que se vea que el servicio existe.
-            slots: (d.slots || []).map<SlotViewBag>(s => {
+            slots: (d.slots || []).filter(isSlotInFlow).map<SlotViewBag>(s => {
                 const selectable = s.isAvailable && s.available >= quantity.value;
 
                 let capacityText: string;
@@ -1300,12 +1394,23 @@ watch(campusId, async () => {
     await loadWeekSlots(true);
 });
 
-function startReplaceFlow() {
+/** Abre los pasos sobre las reservas que ya tiene. group: el que se cambia; null = reservar otro servicio. */
+function startFlow(group: string | null) {
+    replaceGroup.value = group;
     replacing.value = true;
     statusHtml.value = "";
     step.value = 1;
     resetSelection();
     void loadWeekSlots(true);
+}
+
+function startReplaceFlow() {
+    const r = activeReservation.value;
+    if (r) startFlow(groupKey(r.isSpecial, r.occurrenceDate));
+}
+
+function startAddFlow() {
+    startFlow(null);
 }
 
 function cancelReplaceFlow() {
@@ -1528,6 +1633,12 @@ const selectedSummary = computed<null | { campusName: string; occurrenceDateText
     };
 });
 
+/** Reserva que se reemplaza al confirmar el horario elegido (la de su mismo grupo), o null. */
+const replacedReservation = computed<ActiveReservationBag | null>(() => {
+    const slot = selectedSlotId.value ? findSlotById(selectedSlotId.value) : null;
+    return slot ? reservationReplacedBy(slot) : null;
+});
+
 async function confirm() {
     if (busy.value) return;
 
@@ -1538,7 +1649,7 @@ async function confirm() {
         return;
     }
 
-    const previousReservationId = activeReservation.value?.reservationId ?? null;
+    const previousIds = new Set(activeReservations.value.map(r => r.reservationId));
     busy.value = true;
 
     try {
@@ -1546,21 +1657,18 @@ async function confirm() {
             bag: {
                 // Siempre true: las reservas de fechas pasadas quedan con Status=1
                 // en BD (el filtro de "activa" es solo de lectura), asi que sin
-                // force la confirmacion fallaria con -3 para esos usuarios.
+                // force la confirmacion fallaria con -3 para esos usuarios. El SP
+                // solo reemplaza la del mismo grupo (normal o la misma fecha especial).
                 forceReplaceExisting: true,
                 holdToken: holdToken.value,
-                esReemplazo: replacing.value
+                esReemplazo: !!replacedReservation.value
             }
         });
 
         if (!res.isSuccess) {
             await refreshActive();
 
-            if (activeReservation.value && activeReservation.value.reservationId !== previousReservationId) {
-                replacing.value = false;
-                resetSelection();
-                await refreshWeekSilent();
-                step.value = 1;
+            if (await finishIfConfirmed(previousIds)) {
                 return;
             }
 
@@ -1573,11 +1681,7 @@ async function confirm() {
         if (data.resultCode !== 1) {
             await refreshActive();
 
-            if (activeReservation.value && activeReservation.value.reservationId !== previousReservationId) {
-                replacing.value = false;
-                resetSelection();
-                await refreshWeekSilent();
-                step.value = 1;
+            if (await finishIfConfirmed(previousIds)) {
                 return;
             }
 
@@ -1588,7 +1692,7 @@ async function confirm() {
                     : data.resultCode === -5
                         ? recentCheckInMessage
                         : data.resultCode === -2 || data.resultCode === -3
-                            ? "Ya existe otra reserva activa para esta persona."
+                            ? "Ya tenés una reserva activa para ese servicio."
                             : "No pudimos confirmar tu reserva. Reintentá en unos segundos.";
 
             if (data.resultCode === -5) {
@@ -1601,18 +1705,17 @@ async function confirm() {
         }
 
         await refreshActive();
-        await refreshWeekSilent();
-        replacing.value = false;
-        resetSelection();
-        step.value = 1;
+
+        if (!(await finishIfConfirmed(previousIds))) {
+            // Confirmó pero la lista no se pudo refrescar: cerrar el flujo igual.
+            replacing.value = false;
+            resetSelection();
+            step.value = 1;
+        }
     } catch {
         await refreshActive();
 
-        if (activeReservation.value && activeReservation.value.reservationId !== previousReservationId) {
-            replacing.value = false;
-            resetSelection();
-            await refreshWeekSilent();
-            step.value = 1;
+        if (await finishIfConfirmed(previousIds)) {
             return;
         }
 
@@ -1622,11 +1725,27 @@ async function confirm() {
     }
 }
 
+/**
+ * Si ya aparece una reserva que antes no estaba, la confirmación se hizo (aunque la respuesta se
+ * perdiera o llegara con error): cierra los pasos y muestra esa reserva. false = no hay reserva nueva.
+ */
+async function finishIfConfirmed(previousIds: Set<number>): Promise<boolean> {
+    const created = activeReservations.value.find(r => !previousIds.has(r.reservationId));
+    if (!created) return false;
+
+    shownReservationId.value = created.reservationId;
+    replacing.value = false;
+    resetSelection();
+    await refreshWeekSilent();
+    step.value = 1;
+    return true;
+}
+
 async function refreshActive() {
     try {
-        const res = await invokeBlockAction<any>("GetActiveReservation", {});
-        if (res.isSuccess) {
-            activeReservation.value = (res.data?.activeReservation || null) as ActiveReservationBag | null;
+        const res = await invokeBlockAction<ReservationStateBag>("GetActiveReservation", {});
+        if (res.isSuccess && res.data) {
+            applyReservationState(res.data);
         }
     } catch {
     }
@@ -1637,8 +1756,16 @@ async function confirmCancelReservation() {
     if (busy.value) return;
 
     const reservationId = activeReservation.value.reservationId;
-    const previousReservationId = activeReservation.value?.reservationId ?? null;
     busy.value = true;
+
+    /** Quita de la lista la reserva cancelada (por si el refresco falló) y cierra el modal y los pasos. */
+    const finishCancelled = () => {
+        activeReservations.value = activeReservations.value.filter(r => r.reservationId !== reservationId);
+        showCancelModal.value = false;
+        replacing.value = false;
+        resetSelection();
+        showToast("success", "Reserva cancelada.");
+    };
 
     try {
         const res = await invokeBlockAction<any>("CancelReservation", {
@@ -1657,13 +1784,9 @@ async function confirmCancelReservation() {
 
             // Si backend ya no reporta esa reserva como activa,
             // tratamos la operacion como exitosa para evitar falso error en UI.
-            if (!activeReservation.value || activeReservation.value.reservationId !== reservationId) {
+            if (!activeReservations.value.some(r => r.reservationId === reservationId)) {
                 await refreshWeekSilent();
-                showCancelModal.value = false;
-                activeReservation.value = null;
-                replacing.value = false;
-                resetSelection();
-                showToast("success", "Reserva cancelada.");
+                finishCancelled();
                 return;
             }
 
@@ -1677,12 +1800,7 @@ async function confirmCancelReservation() {
 
         await refreshActive();
         await refreshWeekSilent();
-        showCancelModal.value = false;
-        activeReservation.value = null;
-        replacing.value = false;
-        resetSelection();
-
-        showToast("success", "Reserva cancelada.");
+        finishCancelled();
     } catch {
         showToast("danger", "Error cancelando reserva.");
     } finally {
@@ -1738,8 +1856,12 @@ onMounted(() => {
     }
 });
 
-// También auto-seleccionar cuando se inicia el flujo de reemplazo
+// También auto-seleccionar cuando se inicia el flujo de reemplazo. Al cerrarlo (por cualquier
+// camino) se olvida el grupo que se estaba cambiando.
 watch(replacing, (newVal) => {
+    if (!newVal) {
+        replaceGroup.value = null;
+    }
     if (newVal && step.value === 1 && campusOptions.value.length === 1) {
         const singleCampus = campusOptions.value[0];
         selectCampus(singleCampus);
@@ -2313,6 +2435,46 @@ onBeforeUnmount(() => {
 .ssSlotBtn.isDisabled:hover { background: var(--paper); }
 
 .ssSlotBtn.isDisabled .ssSlotCheck { display: none; }
+
+/* Selector de reservas (domingo + servicio especial). */
+.ssResTabs {
+    display: flex;
+    gap: var(--sp-2);
+    overflow-x: auto;
+    margin-bottom: var(--sp-3);
+}
+
+.ssResTab {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    border-radius: var(--radius);
+    padding: var(--sp-2) var(--sp-3);
+    cursor: pointer;
+    text-align: left;
+    transition: background 150ms, border-color 150ms;
+}
+
+.ssResTab.isActive {
+    border-color: var(--action);
+    background: var(--action-soft);
+}
+
+.ssResTabName { font-size: 13px; font-weight: 600; }
+
+.ssResTabDate { font-size: 12px; opacity: .75; text-transform: capitalize; }
+
+.ssReplaceNote {
+    margin-top: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--radius);
+    background: var(--action-soft);
+    font-size: 13px;
+}
 
 .ssSlotTop {
     display: flex;
