@@ -36,6 +36,12 @@ funciones nuevas de noviembre de 2026: **servicios especiales**, **horario de la
 
 1. **La app muestra los servicios de los próximos 7 días.** Un servicio del domingo aparece desde el lunes
    anterior; uno del 24 de diciembre, desde el 18.
+   - Un **servicio especial** puede tener su propia fecha: «Aparece en la app desde» (al crearlo, paso 4, o con
+     **Editar** en «Programados»). Vacío = los 6 días de siempre. Los servicios normales no tienen esta opción.
+   - La reserva de un especial **no reemplaza** la del domingo: cada persona tiene su reserva del servicio normal y
+     además una por cada fecha especial (§2.5). Así se puede abrir Navidad con semanas de anticipación.
+   - La fecha se guarda en el cupo (columna `AppVisibleFromDate`, script
+     `Dev Tools/Sql/QREVENT_SundayService_ReservasEspeciales.sql`). Sin el script el campo aparece deshabilitado.
 2. **Se puede reservar hasta que cierra la puerta** de ese servicio. Después desaparece de la app.
 3. **La puerta** de cada servicio abre y cierra a una hora:
    - **Por omisión** abre **15 min antes** del inicio y cierra **1 h 20 min después**.
@@ -70,9 +76,9 @@ El encabezado del escáner muestra todos los que están abiertos («A + B»).
 | **Oculto en la app** | No | No | **Sí** (quien ya reservó entra) | Preparar un especial con tiempo; dejar de recibir reservas sin afectar a quien ya reservó |
 | **Desactivado** | No | No | No | Ese servicio no habrá. Solo se puede si **no tiene reservas** |
 
-### 2.5 Reglas que ya existían y siguen igual
+### 2.5 Reglas de las reservas
 
-- Una persona tiene **una sola reserva activa** a la vez (cambiar de horario reemplaza la anterior).
+- Una persona tiene **una reserva activa para los servicios normales** y, además, **una por cada fecha de servicio especial** (desde el 2026-12-02). Cambiar de horario reemplaza solo la del mismo grupo: el domingo por otro horario normal, o Navidad 13:00 por Navidad 17:00. En la app, «Reservar otro servicio» nunca reemplaza nada.
 - Máximo **8 personas** por reserva.
 - Mientras alguien aparta lugares tiene un **apartado temporal** de 2–3 min («Holds» en la pantalla).
 - Después de su **check-in**, la persona no puede reservar otro servicio durante **30 minutos**.

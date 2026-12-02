@@ -63,6 +63,9 @@ namespace Rock.Blocks.QREVENT
         /// <summary>Duración (DTEND) del Schedule que se crea. Solo informativa: los cortes usan el inicio.</summary>
         private const int SpecialServiceDurationMinutes = 90;
 
+        /// <summary>Hasta cuántos días adelante se crea un especial y cuánto antes de su fecha puede aparecer en la app.</summary>
+        private const int MaxSpecialServiceDaysAhead = 400;
+
         #endregion
 
         #region Ventana de la puerta (compartida con ReservationScanner)
@@ -89,40 +92,73 @@ namespace Rock.Blocks.QREVENT
         public const int MinDoorClosesMinutesAfter = 15;
         public const int MaxDoorClosesMinutesAfter = 360;
 
-        private static readonly object DoorColumnLock = new object();
-        private static bool _doorColumnExists;
-        private static DateTime _doorColumnCheckedUtc = DateTime.MinValue;
-
         /// <summary>
-        /// ¿Ya se corrió <c>Dev Tools/Sql/QREVENT_SundayService_SlotSettings.sql</c> (las TRES columnas)?
-        /// Sin ellas, todo funciona con los valores de omisión fijos y la pantalla avisa. Un "sí" se
-        /// recuerda para siempre; un "no" se vuelve a preguntar cada minuto (así, correr el script no
-        /// exige reiniciar el sitio).
+        /// ¿Ya se corrió un script de <c>Dev Tools/Sql</c>? Sin sus columnas el módulo funciona como antes
+        /// del script y la pantalla avisa. Un "sí" se recuerda para siempre; un "no" se vuelve a preguntar
+        /// cada minuto (así, correr el script no exige reiniciar el sitio).
         /// </summary>
+        private sealed class SchemaCheck
+        {
+            private readonly string _sql;
+            private readonly object _lock = new object();
+            private bool _exists;
+            private DateTime _checkedUtc = DateTime.MinValue;
+
+            /// <param name="columns">«Tabla.Columna» (esquema dbo) que deben existir todas. Constantes del código, nunca datos del usuario.</param>
+            public SchemaCheck( params string[] columns )
+            {
+                var conditions = columns.Select( c =>
+                {
+                    var parts = c.Split( '.' );
+                    return $"COL_LENGTH( 'dbo.{parts[0]}', '{parts[1]}' ) IS NOT NULL";
+                } );
+
+                _sql = "SELECT CASE WHEN " + string.Join( " AND ", conditions ) + " THEN 1 ELSE 0 END";
+            }
+
+            public bool Exists( RockContext rockContext )
+            {
+                lock ( _lock )
+                {
+                    if ( _exists || ( DateTime.UtcNow - _checkedUtc ).TotalSeconds < 60 )
+                    {
+                        return _exists;
+                    }
+                }
+
+                var exists = rockContext.Database.SqlQuery<int>( _sql ).FirstOrDefault() == 1;
+
+                lock ( _lock )
+                {
+                    _exists = exists;
+                    _checkedUtc = DateTime.UtcNow;
+                }
+
+                return exists;
+            }
+        }
+
+        /// <summary><c>QREVENT_SundayService_SlotSettings.sql</c>: puerta y visibilidad por cupo.</summary>
+        private static readonly SchemaCheck SlotSettingsSchema = new SchemaCheck(
+            "SundayServiceSlot.CheckInOpensMinutesBefore", "SundayServiceSlot.CheckInClosesMinutesAfter", "SundayServiceSlot.ShowInApp" );
+
+        /// <summary><c>QREVENT_SundayService_ReservasEspeciales.sql</c>: «Aparece en la app desde» y reservas por grupo.</summary>
+        private static readonly SchemaCheck SpecialReservationsSchema = new SchemaCheck(
+            "SundayServiceSlot.AppVisibleFromDate", "SundayServiceReservation.SpecialDate" );
+
+        /// <summary>¿Ya se corrió <c>QREVENT_SundayService_SlotSettings.sql</c> (las TRES columnas)?</summary>
         public static bool SlotSettingsColumnsExist( RockContext rockContext )
         {
-            lock ( DoorColumnLock )
-            {
-                if ( _doorColumnExists || ( DateTime.UtcNow - _doorColumnCheckedUtc ).TotalSeconds < 60 )
-                {
-                    return _doorColumnExists;
-                }
-            }
+            return SlotSettingsSchema.Exists( rockContext );
+        }
 
-            var exists = rockContext.Database
-                .SqlQuery<int>( @"SELECT CASE WHEN COL_LENGTH( 'dbo.SundayServiceSlot', 'CheckInOpensMinutesBefore' ) IS NOT NULL
-                                              AND COL_LENGTH( 'dbo.SundayServiceSlot', 'CheckInClosesMinutesAfter' ) IS NOT NULL
-                                              AND COL_LENGTH( 'dbo.SundayServiceSlot', 'ShowInApp' ) IS NOT NULL
-                                         THEN 1 ELSE 0 END" )
-                .FirstOrDefault() == 1;
-
-            lock ( DoorColumnLock )
-            {
-                _doorColumnExists = exists;
-                _doorColumnCheckedUtc = DateTime.UtcNow;
-            }
-
-            return exists;
+        /// <summary>
+        /// ¿Ya se corrió <c>QREVENT_SundayService_ReservasEspeciales.sql</c>? Sin él: una sola reserva activa por
+        /// persona (el SP viejo reemplaza cualquiera) y sin «Aparece en la app desde».
+        /// </summary>
+        public static bool SpecialReservationsColumnsExist( RockContext rockContext )
+        {
+            return SpecialReservationsSchema.Exists( rockContext );
         }
 
         /// <summary>
@@ -162,6 +198,10 @@ namespace Rock.Blocks.QREVENT
             "Para cambiar el horario de la puerta o la visibilidad en la app falta preparar la base de datos (TI: script QREVENT_SundayService_SlotSettings.sql). "
             + "Mientras tanto todos los servicios se muestran en la app y la puerta abre 15 min antes y cierra 1 h 20 min después del inicio.";
 
+        private const string SpecialReservationsScriptMissingMessage =
+            "Para elegir desde cuándo aparece un servicio especial en la app falta preparar la base de datos (TI: script QREVENT_SundayService_ReservasEspeciales.sql). "
+            + "Mientras tanto aparece 6 días antes, como los demás.";
+
         /// <summary>null si la ventana es válida; si no, el mensaje para el usuario. Valores null = no se cambian.</summary>
         private static string ValidateDoorWindow( int? opensMinutes, int? closesMinutes )
         {
@@ -184,6 +224,97 @@ namespace Rock.Blocks.QREVENT
             return SlotSettingsColumnsExist( rockContext )
                 ? $"CAST( CASE WHEN {slotAlias}.CheckInOpensMinutesBefore IS NULL AND {slotAlias}.CheckInClosesMinutesAfter IS NULL THEN 0 ELSE 1 END AS bit )"
                 : "CAST( 0 AS bit )";
+        }
+
+        #endregion
+
+        #region Ventana de la app de reservas (compartida con SundayServiceRegistration)
+
+        /// <summary>
+        /// Días que la app de reservas muestra por omisión: hoy y los 6 siguientes. Así un cupo aparece
+        /// <c>DefaultAppWindowDays - 1</c> días antes de su fecha (un domingo, desde el lunes).
+        /// </summary>
+        public const int DefaultAppWindowDays = 7;
+
+        /// <summary>Primer día en que la app muestra un cupo sin fecha propia.</summary>
+        public static DateTime DefaultVisibleFrom( DateTime occurrenceDate )
+        {
+            return occurrenceDate.Date.AddDays( 1 - DefaultAppWindowDays );
+        }
+
+        /// <summary>
+        /// Condición SQL: el cupo cuyo alias es <paramref name="slotAlias"/> se ofrece en la app de reservas
+        /// el día <paramref name="todayParameter"/> (nombre de un parámetro con la fecha de hoy): está visible
+        /// («Mostrar en la app») y ya llegó su fecha de aparición, la propia del servicio especial o, sin ella,
+        /// la de <see cref="DefaultVisibleFrom"/>. No revisa que la fecha no haya pasado ni el corte por hora:
+        /// eso lo hace quien la usa.
+        /// </summary>
+        public static string OfferedInAppSqlCondition( RockContext rockContext, string slotAlias, string todayParameter )
+        {
+            return $"( {ShowInAppSqlExpression( rockContext, slotAlias )} = 1"
+                + $" AND COALESCE( {VisibleFromSqlExpression( rockContext, slotAlias )}, DATEADD( DAY, {1 - DefaultAppWindowDays}, {slotAlias}.OccurrenceDate ) ) <= {todayParameter} )";
+        }
+
+        /// <summary>
+        /// Expresión SQL (date o NULL) con la fecha «Aparece en la app desde» propia del cupo cuyo alias es
+        /// <paramref name="slotAlias"/> (columna <c>AppVisibleFromDate</c>). NULL = ventana de omisión, también
+        /// mientras no se corra <c>QREVENT_SundayService_ReservasEspeciales.sql</c>.
+        /// </summary>
+        private static string VisibleFromSqlExpression( RockContext rockContext, string slotAlias )
+        {
+            return SpecialReservationsColumnsExist( rockContext )
+                ? $"{slotAlias}.AppVisibleFromDate"
+                : "CAST( NULL AS date )";
+        }
+
+        /// <summary>
+        /// Expresión SQL (bit): el cupo cuyo alias es <paramref name="slotAlias"/> es de un servicio especial
+        /// (su Schedule está en la categoría <see cref="SpecialServiceCategoryGuid"/>). Usa una subconsulta, así
+        /// no depende de los JOIN de quien la usa; la consulta debe pasar el parámetro <c>@SpecialGuid</c>.
+        /// Misma regla que el SP de confirmar (grupo de reemplazo).
+        /// </summary>
+        public static string IsSpecialSqlExpression( string slotAlias )
+        {
+            return $@"CAST( CASE WHEN EXISTS (
+        SELECT 1 FROM dbo.[Schedule] xsch INNER JOIN dbo.[Category] xcat ON xcat.Id = xsch.CategoryId
+        WHERE xsch.Id = {slotAlias}.ScheduleId AND xcat.[Guid] = @SpecialGuid ) THEN 1 ELSE 0 END AS bit )";
+        }
+
+        /// <summary>
+        /// Lee la fecha «Visible en la app desde» que manda la pantalla (yyyy-MM-dd; vacío = ventana de omisión).
+        /// Una fecha igual a la de omisión se trata como vacía, para que siga a la regla si algún día cambia.
+        /// </summary>
+        private static bool TryParseVisibleFrom( string value, DateTime occurrenceDate, out DateTime? visibleFrom, out string error )
+        {
+            visibleFrom = null;
+            error = null;
+
+            if ( string.IsNullOrEmpty( value ) )
+            {
+                return true;
+            }
+
+            if ( !DateTime.TryParseExact( value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date ) )
+            {
+                error = "La fecha desde la que se ve en la app no es válida.";
+                return false;
+            }
+
+            if ( date > occurrenceDate.Date )
+            {
+                error = "El servicio debe aparecer en la app a más tardar el mismo día del servicio.";
+                return false;
+            }
+
+            // También descarta años mal tecleados (p. ej. 0202), que dejarían el servicio visible desde siempre.
+            if ( date < occurrenceDate.Date.AddDays( -MaxSpecialServiceDaysAhead ) )
+            {
+                error = $"La fecha desde la que se ve en la app no puede ser más de {MaxSpecialServiceDaysAhead} días antes del servicio.";
+                return false;
+            }
+
+            visibleFrom = date == DefaultVisibleFrom( occurrenceDate ) ? ( DateTime? ) null : date;
+            return true;
         }
 
         #endregion
@@ -237,12 +368,13 @@ namespace Rock.Blocks.QREVENT
                     startDate = RockDateTime.Today.ToString( "yyyy-MM-dd" ),
                     endDate = RockDateTime.Today.AddMonths( 3 ).ToString( "yyyy-MM-dd" ),
                     doorColumnReady = SlotSettingsColumnsExist( rockContext ),
+                    specialReservationsReady = SpecialReservationsColumnsExist( rockContext ),
                     defaultDoorOpensMinutes = DefaultDoorOpensMinutesBefore,
                     maxDoorOpensMinutes = MaxDoorOpensMinutesBefore,
                     doorClosesMinutes = DefaultDoorClosesMinutesAfter,
                     minDoorClosesMinutes = MinDoorClosesMinutesAfter,
                     maxDoorClosesMinutes = MaxDoorClosesMinutesAfter,
-                    registrationWindowDays = 7,
+                    registrationWindowDays = DefaultAppWindowDays,
                     todayIso = RockDateTime.Today.ToString( "yyyy-MM-dd" )
                 };
             }
@@ -298,7 +430,8 @@ SELECT
     " + DoorOpensSqlExpression( rockContext, "s" ) + @" AS DoorOpensMinutes,
     " + DoorClosesSqlExpression( rockContext, "s" ) + @" AS DoorClosesMinutes,
     " + DoorCustomSqlExpression( rockContext, "s" ) + @" AS DoorIsCustom,
-    " + ShowInAppSqlExpression( rockContext, "s" ) + @" AS ShowInApp
+    " + ShowInAppSqlExpression( rockContext, "s" ) + @" AS ShowInApp,
+    " + VisibleFromSqlExpression( rockContext, "s" ) + @" AS VisibleFrom
 FROM dbo.SundayServiceSlot s
 LEFT JOIN dbo.[Schedule] sch ON sch.Id = s.ScheduleId
 LEFT JOIN dbo.[Category] cat ON cat.Id = sch.CategoryId
@@ -322,24 +455,7 @@ ORDER BY s.OccurrenceDate, sch.[Name]";
                     {
                         occurrenceDate = g.Key.ToString( "yyyy-MM-dd" ),
                         occurrenceDateText = g.Key.ToString( "dddd, dd MMM yyyy", SpanishCulture ),
-                        slots = g.Select( r => new SlotBag
-                        {
-                            slotId = r.SlotId,
-                            scheduleId = r.ScheduleId,
-                            scheduleName = r.ScheduleName ?? ( "Schedule " + r.ScheduleId ),
-                            capacity = r.Capacity,
-                            reservedCount = r.ReservedCount,
-                            holdCount = r.HoldCount,
-                            checkedInCount = r.CheckedInCount,
-                            available = Math.Max( 0, r.Capacity - r.ReservedCount - r.HoldCount ),
-                            isActive = r.IsActive,
-                            isSpecial = r.IsSpecial,
-                            timeText = FormatICalTime( r.ICalendarContent ),
-                            doorOpensMinutes = r.DoorOpensMinutes,
-                            doorClosesMinutes = r.DoorClosesMinutes,
-                            doorIsCustom = r.DoorIsCustom,
-                            showInApp = r.ShowInApp
-                        } ).ToList()
+                        slots = g.Select( r => ToSlotBag<SlotBag>( r ) ).ToList()
                     } )
                     .ToList();
 
@@ -588,7 +704,8 @@ VALUES ( @CampusId, @OccurrenceDate, @ScheduleId, @Capacity, 0, 0, 1, GETDATE(),
         /// <summary>
         /// Ajusta un slot individual: capacidad, estado activo y/o ventana de la puerta
         /// (<c>doorOpensMinutes</c> / <c>doorClosesMinutes</c>, o <c>resetDoorToDefault</c> para volver
-        /// a los valores de omisión). Un valor igual al de omisión se guarda como NULL.
+        /// a los valores de omisión). Un valor igual al de omisión se guarda como NULL. En un servicio
+        /// especial, también la fecha desde la que se ve en la app (<c>visibleFrom</c>).
         /// </summary>
         [BlockAction( "UpdateSlot" )]
         public BlockActionResult UpdateSlot( UpdateSlotRequestBag bag )
@@ -600,8 +717,9 @@ VALUES ( @CampusId, @OccurrenceDate, @ScheduleId, @Capacity, 0, 0, 1, GETDATE(),
 
             var changesDoor = bag != null && ( bag.doorOpensMinutes.HasValue || bag.doorClosesMinutes.HasValue || bag.resetDoorToDefault );
             var changesSettings = changesDoor || ( bag != null && bag.showInApp.HasValue );
+            var changesVisibleFrom = bag != null && bag.visibleFrom != null;
 
-            if ( bag == null || bag.slotId <= 0 || ( !bag.capacity.HasValue && !bag.isActive.HasValue && !changesSettings ) )
+            if ( bag == null || bag.slotId <= 0 || ( !bag.capacity.HasValue && !bag.isActive.HasValue && !changesSettings && !changesVisibleFrom ) )
             {
                 return ActionBadRequest( "Parámetros inválidos." );
             }
@@ -642,6 +760,32 @@ FROM dbo.SundayServiceSlot WHERE Id = @Id",
                         resultCode = 0,
                         message = $"No puedes desactivar este horario: tiene {row.ReservedCount} reservados y {row.HoldCount} holds."
                     } );
+                }
+
+                // «Aparece en la app desde»: columna del cupo, solo para servicios especiales.
+                DateTime? visibleFrom = null;
+                if ( changesVisibleFrom )
+                {
+                    if ( !SpecialReservationsColumnsExist( rockContext ) )
+                    {
+                        return ActionOk( new UpdateSlotResponseBag { resultCode = 0, message = SpecialReservationsScriptMissingMessage } );
+                    }
+
+                    var categoryId = CategoryCache.GetId( new Guid( SpecialServiceCategoryGuid ) );
+                    var scheduleCategoryId = new ScheduleService( rockContext ).Queryable()
+                        .Where( s => s.Id == row.ScheduleId )
+                        .Select( s => s.CategoryId )
+                        .FirstOrDefault();
+
+                    if ( !categoryId.HasValue || scheduleCategoryId != categoryId )
+                    {
+                        return ActionBadRequest( "Solo los servicios especiales tienen fecha propia para aparecer en la app." );
+                    }
+
+                    if ( !TryParseVisibleFrom( bag.visibleFrom, row.OccurrenceDate, out visibleFrom, out var visibleFromError ) )
+                    {
+                        return ActionBadRequest( visibleFromError );
+                    }
                 }
 
                 // Ya no se bloquea reactivar por «choque» de ventanas: desde 2026-11-20 el escáner
@@ -688,6 +832,12 @@ FROM dbo.SundayServiceSlot WHERE Id = @Id",
                     doorSet += ", ShowInApp = " + ( bag.showInApp.Value ? "NULL" : "0" );
                 }
 
+                // NULL = ventana de omisión.
+                if ( changesVisibleFrom )
+                {
+                    doorSet += ", AppVisibleFromDate = @VisibleFrom";
+                }
+
                 rockContext.Database.ExecuteSqlCommand( @"
 UPDATE dbo.SundayServiceSlot
 SET Capacity = ISNULL( @Capacity, Capacity ),
@@ -698,6 +848,7 @@ WHERE Id = @Id",
                     new SqlParameter( "@IsActive", ( object ) bag.isActive ?? DBNull.Value ),
                     new SqlParameter( "@DoorOpens", doorOpensValue ),
                     new SqlParameter( "@DoorCloses", doorClosesValue ),
+                    new SqlParameter( "@VisibleFrom", ( object ) visibleFrom ?? DBNull.Value ),
                     new SqlParameter( "@Id", bag.slotId ) );
 
                 return ActionOk( new UpdateSlotResponseBag { resultCode = 1, message = "Guardado." } );
@@ -799,7 +950,8 @@ SELECT TOP 100
     " + DoorOpensSqlExpression( rockContext, "s" ) + @" AS DoorOpensMinutes,
     " + DoorClosesSqlExpression( rockContext, "s" ) + @" AS DoorClosesMinutes,
     " + DoorCustomSqlExpression( rockContext, "s" ) + @" AS DoorIsCustom,
-    " + ShowInAppSqlExpression( rockContext, "s" ) + @" AS ShowInApp
+    " + ShowInAppSqlExpression( rockContext, "s" ) + @" AS ShowInApp,
+    " + VisibleFromSqlExpression( rockContext, "s" ) + @" AS VisibleFrom
 FROM dbo.SundayServiceSlot s
 INNER JOIN dbo.[Schedule] sch ON sch.Id = s.ScheduleId
 INNER JOIN dbo.[Category] cat ON cat.Id = sch.CategoryId
@@ -813,25 +965,11 @@ ORDER BY s.OccurrenceDate, s.Id",
                 ).ToList();
 
                 var items = rows
-                    .Select( r => new UpcomingSpecialBag
+                    .Select( r =>
                     {
-                        slotId = r.SlotId,
-                        scheduleId = r.ScheduleId,
-                        scheduleName = r.ScheduleName ?? ( "Schedule " + r.ScheduleId ),
-                        capacity = r.Capacity,
-                        reservedCount = r.ReservedCount,
-                        holdCount = r.HoldCount,
-                        checkedInCount = r.CheckedInCount,
-                        available = Math.Max( 0, r.Capacity - r.ReservedCount - r.HoldCount ),
-                        isActive = r.IsActive,
-                        isSpecial = true,
-                        timeText = FormatICalTime( r.ICalendarContent ),
-                        doorOpensMinutes = r.DoorOpensMinutes,
-                        doorClosesMinutes = r.DoorClosesMinutes,
-                        doorIsCustom = r.DoorIsCustom,
-                        showInApp = r.ShowInApp,
-                        occurrenceDate = r.OccurrenceDate.ToString( "yyyy-MM-dd" ),
-                        occurrenceDateText = r.OccurrenceDate.ToString( "ddd d MMM yyyy", SpanishCulture ).Replace( ".", "" )
+                        var item = ToSlotBag<UpcomingSpecialBag>( r );
+                        item.occurrenceDateText = r.OccurrenceDate.ToString( "ddd d MMM yyyy", SpanishCulture ).Replace( ".", "" );
+                        return item;
                     } )
                     .OrderBy( x => x.occurrenceDate )
                     .ThenBy( x => x.timeText )
@@ -845,8 +983,9 @@ ORDER BY s.OccurrenceDate, s.Id",
         /// Crea un servicio especial (Nochebuena, un domingo con horario distinto, etc.) para
         /// una fecha y hora concretas, sin tocar la configuración de los bloques: crea el
         /// Schedule de una sola fecha en la categoría <see cref="SpecialServiceCategoryGuid"/>
-        /// y su slot con la capacidad indicada. La app de reservas lo muestra en su ventana
-        /// normal (7 días antes) y el escáner lo acepta por la categoría.
+        /// y su slot con la capacidad indicada. La app de reservas lo muestra desde <c>visibleFrom</c>
+        /// o, sin ella, en su ventana normal (<see cref="DefaultVisibleFrom"/>); el escáner lo acepta
+        /// por la categoría.
         /// </summary>
         [BlockAction( "CreateSpecialService" )]
         public BlockActionResult CreateSpecialService( CreateSpecialServiceRequestBag bag )
@@ -911,9 +1050,14 @@ ORDER BY s.OccurrenceDate, s.Id",
                 return ActionBadRequest( "Esa fecha y hora ya pasaron (la puerta ya habría cerrado)." );
             }
 
-            if ( date.Date > now.Date.AddDays( 400 ) )
+            if ( date.Date > now.Date.AddDays( MaxSpecialServiceDaysAhead ) )
             {
-                return ActionBadRequest( "La fecha está demasiado lejos (máximo 400 días)." );
+                return ActionBadRequest( $"La fecha está demasiado lejos (máximo {MaxSpecialServiceDaysAhead} días)." );
+            }
+
+            if ( !TryParseVisibleFrom( bag.visibleFrom, date, out var visibleFrom, out var visibleFromError ) )
+            {
+                return ActionBadRequest( visibleFromError );
             }
 
             using ( var rockContext = new RockContext() )
@@ -928,6 +1072,15 @@ ORDER BY s.OccurrenceDate, s.Id",
                     {
                         resultCode = 0,
                         message = DoorScriptMissingMessage
+                    } );
+                }
+
+                if ( visibleFrom.HasValue && !SpecialReservationsColumnsExist( rockContext ) )
+                {
+                    return ActionOk( new CreateSpecialServiceResponseBag
+                    {
+                        resultCode = 0,
+                        message = SpecialReservationsScriptMissingMessage
                     } );
                 }
 
@@ -956,15 +1109,20 @@ ORDER BY s.OccurrenceDate, s.Id",
                     rockContext.SaveChanges();
 
                     rockContext.Database.ExecuteSqlCommand( @"
-INSERT INTO dbo.SundayServiceSlot ( CampusId, OccurrenceDate, ScheduleId, Capacity, ReservedCount, HoldCount, IsActive, CreatedDateTime, ModifiedDateTime" + ( storeDoor ? ", CheckInOpensMinutesBefore, CheckInClosesMinutesAfter, ShowInApp" : "" ) + @" )
-VALUES ( @CampusId, @OccurrenceDate, @ScheduleId, @Capacity, 0, 0, 1, GETDATE(), GETDATE()" + ( storeDoor ? ", @DoorOpens, @DoorCloses, @ShowInApp" : "" ) + @" )",
+INSERT INTO dbo.SundayServiceSlot ( CampusId, OccurrenceDate, ScheduleId, Capacity, ReservedCount, HoldCount, IsActive, CreatedDateTime, ModifiedDateTime"
+    + ( storeDoor ? ", CheckInOpensMinutesBefore, CheckInClosesMinutesAfter, ShowInApp" : "" )
+    + ( visibleFrom.HasValue ? ", AppVisibleFromDate" : "" ) + @" )
+VALUES ( @CampusId, @OccurrenceDate, @ScheduleId, @Capacity, 0, 0, 1, GETDATE(), GETDATE()"
+    + ( storeDoor ? ", @DoorOpens, @DoorCloses, @ShowInApp" : "" )
+    + ( visibleFrom.HasValue ? ", @VisibleFrom" : "" ) + @" )",
                         new SqlParameter( "@CampusId", bag.campusId ),
                         new SqlParameter( "@OccurrenceDate", date.Date ),
                         new SqlParameter( "@ScheduleId", schedule.Id ),
                         new SqlParameter( "@Capacity", bag.capacity ),
                         new SqlParameter( "@DoorOpens", doorOpensValue ),
                         new SqlParameter( "@DoorCloses", doorClosesValue ),
-                        new SqlParameter( "@ShowInApp", hidden ? ( object ) false : DBNull.Value ) );
+                        new SqlParameter( "@ShowInApp", hidden ? ( object ) false : DBNull.Value ),
+                        new SqlParameter( "@VisibleFrom", ( object ) visibleFrom ?? DBNull.Value ) );
                 } );
 
                 return ActionOk( new CreateSpecialServiceResponseBag
@@ -1172,6 +1330,32 @@ WHERE s.CampusId = @CampusId
         {
             var time = ExtractICalTime( iCal, "DTSTART:" );
             return time.HasValue ? DateTime.Today.Add( time.Value ).ToString( "HH:mm", CultureInfo.InvariantCulture ) : "";
+        }
+
+        /// <summary>Fila del listado → bag de la pantalla (lista de la semana y «Programados»).</summary>
+        private static T ToSlotBag<T>( SlotListRow r ) where T : SlotBag, new()
+        {
+            return new T
+            {
+                slotId = r.SlotId,
+                scheduleId = r.ScheduleId,
+                scheduleName = r.ScheduleName ?? ( "Schedule " + r.ScheduleId ),
+                capacity = r.Capacity,
+                reservedCount = r.ReservedCount,
+                holdCount = r.HoldCount,
+                checkedInCount = r.CheckedInCount,
+                available = Math.Max( 0, r.Capacity - r.ReservedCount - r.HoldCount ),
+                isActive = r.IsActive,
+                isSpecial = r.IsSpecial,
+                timeText = FormatICalTime( r.ICalendarContent ),
+                doorOpensMinutes = r.DoorOpensMinutes,
+                doorClosesMinutes = r.DoorClosesMinutes,
+                doorIsCustom = r.DoorIsCustom,
+                showInApp = r.ShowInApp,
+                occurrenceDate = r.OccurrenceDate.ToString( "yyyy-MM-dd" ),
+                visibleFrom = r.VisibleFrom?.ToString( "yyyy-MM-dd" ) ?? "",
+                defaultVisibleFrom = DefaultVisibleFrom( r.OccurrenceDate ).ToString( "yyyy-MM-dd" )
+            };
         }
 
         private static Category GetOrCreateSpecialCategory( RockContext rockContext )
@@ -1430,13 +1614,16 @@ WHERE s.CampusId = @CampusId
             /// <summary>false = falta el script DoorWindow: la apertura queda fija en el valor de omisión.</summary>
             public bool doorColumnReady { get; set; }
 
+            /// <summary>false = falta QREVENT_SundayService_ReservasEspeciales.sql: sin «Aparece en la app desde».</summary>
+            public bool specialReservationsReady { get; set; }
+
             public int defaultDoorOpensMinutes { get; set; }
             public int maxDoorOpensMinutes { get; set; }
             public int doorClosesMinutes { get; set; }
             public int minDoorClosesMinutes { get; set; }
             public int maxDoorClosesMinutes { get; set; }
 
-            /// <summary>Días que muestra la app de reservas (DefaultWeekDaysWindow de SundayServiceRegistration).</summary>
+            /// <summary>Días que muestra la app de reservas por omisión (<see cref="DefaultAppWindowDays"/>).</summary>
             public int registrationWindowDays { get; set; }
 
             /// <summary>Hoy según el servidor (yyyy-MM-dd), para no depender del reloj del equipo.</summary>
@@ -1505,11 +1692,19 @@ WHERE s.CampusId = @CampusId
 
             /// <summary>false = no aparece en la app de reservas (la puerta lo sigue aceptando).</summary>
             public bool showInApp { get; set; }
+
+            /// <summary>Fecha del servicio (yyyy-MM-dd).</summary>
+            public string occurrenceDate { get; set; }
+
+            /// <summary>Servicio especial: fecha propia desde la que se ve en la app (yyyy-MM-dd); vacío = la de omisión.</summary>
+            public string visibleFrom { get; set; }
+
+            /// <summary>Desde cuándo se ve en la app sin fecha propia (yyyy-MM-dd), ver <see cref="DefaultVisibleFrom"/>.</summary>
+            public string defaultVisibleFrom { get; set; }
         }
 
         public class UpcomingSpecialBag : SlotBag
         {
-            public string occurrenceDate { get; set; }
             public string occurrenceDateText { get; set; }
         }
 
@@ -1536,6 +1731,9 @@ WHERE s.CampusId = @CampusId
 
             /// <summary>false = no aparece en la app de reservas; null/true = visible.</summary>
             public bool? showInApp { get; set; }
+
+            /// <summary>yyyy-MM-dd desde la que se ve en la app; null o vacío = ventana de omisión.</summary>
+            public string visibleFrom { get; set; }
         }
 
         public class SetScheduleVisibilityRequestBag
@@ -1606,6 +1804,9 @@ WHERE s.CampusId = @CampusId
             /// <summary>true = visible en la app de reservas; false = oculto; null = no se cambia.</summary>
             public bool? showInApp { get; set; }
 
+            /// <summary>Solo servicios especiales: yyyy-MM-dd desde la que se ve en la app; "" = ventana de omisión; null = no se cambia.</summary>
+            public string visibleFrom { get; set; }
+
             public int slotId { get; set; }
             public int? capacity { get; set; }
             public bool? isActive { get; set; }
@@ -1645,6 +1846,7 @@ WHERE s.CampusId = @CampusId
             public int DoorClosesMinutes { get; set; }
             public bool DoorIsCustom { get; set; }
             public bool ShowInApp { get; set; }
+            public DateTime? VisibleFrom { get; set; }
         }
 
         /// <summary>Fila de <see cref="LoadSlotTimes"/>. Tipo propio: no reutilizar SlotRow (ver arriba).</summary>

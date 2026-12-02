@@ -1,6 +1,6 @@
 # QREVENT — Modulo de Check-in con QR (Frontend Obsidian)
 
-Última actualización: 2026-10-15
+Última actualización: 2026-12-02 (ver la última sección)
 
 ## Que es este directorio
 
@@ -1276,3 +1276,35 @@ Reemplaza la tarjeta «Servicio especial» de la sección anterior y la tarjeta 
   `rowBusy` se liberan en `finally`. Sin timers ni listeners nuevos. Textos dinámicos en `notranslate`.
 - Valores de omisión y rangos vienen del servidor (`InitBag`); `doorColumnReady = false` deshabilita los campos
   de puerta y visibilidad y muestra el aviso del script.
+
+---
+
+## 2026-12-02 — Reservas de servicios especiales y «Aparece en la app desde»
+
+Contraparte de servidor y BD: `Rock.Blocks/QREVENT/CHANGES.md`, sección del 2026-12-02.
+
+**`SundayServiceRegistration.obs` (app pública, página 860):**
+- `activeReservations` (lista) + `shownReservationId`; `activeReservation` pasó a ser `computed` (la que muestra la
+  tarjeta), así QR, descarga, cancelación y RealTime siguen usando la misma variable.
+- Con más de una reserva: título «Tus reservas» y selector (`ssResTabs`) con nombre y fecha corta.
+- `groupKey` / `reservationReplacedBy`: misma regla de grupo que el SP. «Cambiar horario» (`startFlow(grupo)`) lista
+  solo horarios del mismo grupo; «Reservar otro servicio» (`startFlow(null)`, visible con `canReserveAnother`) lista solo
+  grupos sin reserva, así nunca reemplaza. El paso 4 avisa «Esta reserva reemplaza la de …» (`replacedReservation`);
+  `esReemplazo` sale de ahí.
+- `finishIfConfirmed` reemplaza las tres copias de «¿apareció una reserva nueva?» de `confirm`; la cancelación usa
+  `finishCancelled`. Se quitó la variable sin uso `previousReservationId` de la cancelación.
+- RealTime: `subscribedCodes` (varios), `shouldHoldRealTime` con cualquier reserva de hoy, `watch` sobre los códigos.
+- `separateSpecialReservations = false` (BD sin el script): todo es un solo grupo, como antes.
+- Sin timers ni listeners nuevos; `busy` se libera en `finally` como antes; textos dinámicos nuevos en `notranslate`.
+
+**`SundayServiceCapacityAdmin.obs` (página 862):**
+- Paso 4 del formulario: «Aparece en la app desde» (`fVisibleFrom`; vacío = 6 días antes) y «Como siempre». El
+  resumen dice la fecha real (`fAppFrom`, `appOpensText`; `defaultVisibleFromOf` sustituye el cálculo de `fSummary`).
+- Editor (Programados y lista de la semana), solo especiales: el mismo campo y «En la app como siempre».
+  `visibleFromEditable`: solo se edita, valida y envía con el script corrido y «Mostrar en la app» marcado (antes el
+  editor podía quedar sin poder guardar). Sin el script, el campo queda deshabilitado con su aviso.
+- La tarjeta de «Programados» dice «· En la app desde el …». Cuadrícula del editor a 4 columnas.
+- «¿Cómo funciona?» explica la reserva del domingo + una por fecha especial.
+- Revisión independiente: la tarjeta lleva `:key` por reserva (el traductor congelaba sus textos al cambiar de
+  pestaña y podían quedar los datos de otra reserva junto al QR); mensaje propio cuando una sede no tiene otros
+  servicios en «Reservar otro servicio».
