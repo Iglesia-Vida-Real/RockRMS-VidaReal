@@ -1,0 +1,60 @@
+# Actualización 19.8.1 → 19.9.0 — pruebas locales (2026-12-02)
+
+Rama `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0` (prod `464d447ba4` + tag upstream `19.9.0`, merge `94dcbb4959`).
+Pruebas hechas por Claude Code con Fredy Ramirez, en `http://localhost:6229` contra la BD local `Rock19Test` (copia de
+prod del 2026-11-19 ya en 19.8.1, **aislada**: transportes apagados, correo a SMTP local, pasarelas en prueba, 0 jobs).
+
+## Por qué esta actualización
+
+El bloque «Security Version Notice» que trae la 19 (página de inicio interna, solo administradores) consulta a Spark y
+marca la 19.8.1 como versión con vulnerabilidades conocidas. La 19.9.0 (2026-11-24) trae 115 arreglos de seguridad.
+La 19.10 está en preparación (rama `hotfix-19.10` de upstream, sin tag) y la 20.0 en alfa: revisar antes de la ventana
+si salió la 19.10.
+
+**No usar el botón «Update Rock» del aviso:** instala Rock oficial desde la tienda y pisaría los desarrollos propios.
+
+## Tamaño
+
+| | 18.1 → 19.8.1 | 19.8.1 → 19.9.0 |
+|---|---|---|
+| Migraciones del core | 774 | **0** |
+| Hotfixes de seguridad (`PluginMigration` «Rock») | — | **11** (296 → 307, máx. 353), se aplican solos al arrancar |
+| Archivos cambiados por upstream | miles | 404 |
+| Archivos propios también tocados por upstream | cientos | 10, **0 conflictos** |
+| Paquetes NuGet nuevos | sí | **ninguno** (solo cambia el número de versión) |
+
+## Build
+
+- Merge sin conflictos; `build-all.ps1` → core, 8 plugins y bundles Obsidian (24 propios) en **v19.9.0**.
+- `npm run build-fast` (Obsidian) puede salir con código −1 **después** de imprimir «DONE» y generar todo: volver a
+  correr `build-all.ps1`; la segunda pasada sale limpia.
+- Arranque: primer request en 92 s; errores del log = solo el ruido conocido (bloques viejos sin `.ascx`,
+  `AIAgentSessionAnchor`, OIDC pide https en local, correo que no sale porque la BD está aislada).
+
+## Resultados
+
+| Área | Prueba | Resultado |
+|---|---|---|
+| Boletería (checkout propio) | Evento con boleto gratis: Boletos → Asistentes (hold de 10 min, familia) → Revisión → Confirmación → Listo | ✅ Orden pagada (estado 1) con su boleto y código; sin errores |
+| Inscripción estándar (`RegistrationEntry`, 630 líneas de upstream sobre nuestro cambio) | «Servicio de Navidad»: cantidad → familiar (llena nombre y apellido) → resumen con total | ✅ hasta antes de cobrar (en local las llaves de pasarela no se descifran: el cobro se prueba en prod) |
+| Check-in VidAventura | Kiosco de prueba en 1024×768 (iPad): bienvenida, búsqueda por teléfono, familia, persona, sala, confirmación | ✅ «Aceptar» visible (el `.nocompile` funciona); check-in a Exploradores |
+| Etiquetas | Impresora ZPL falsa en `127.0.0.1:9101` | ✅ 2 etiquetas (niño y padres), mismo tamaño que en la 19.8.1 |
+| Check-in Manager | Campus → sala Exploradores | ✅ el niño aparece «Presente» |
+| Reservas dominicales | App (860): reservar domingo 9:00 → QR → cancelar | ✅ reserva creada y cancelada (estado 2) |
+| Páginas propias | 860, 862, 863, 847, 962 (Dar), 993 (Wallet), 1038/1040/1041 (QR) | ✅ cargan sin errores |
+| Llaves REST | `Dev Tools/Upgrade/19.9.0_llaves_rest.sql` (la 19.9 rechaza llaves de logins sin confirmar, bloqueados o REST users inactivos) | ✅ 4 llaves, 0 afectadas (copia del 19-nov) |
+| Wallet (API PassKit propia) | `POST /api/vidareal/wallet/v1/log` | ✅ 200; el flujo completo con iPhone solo en prod (certificado cifrado) |
+| Hotfixes 341/344/346/347 | Uso de `{[ chart ]}` en contenido / regla «All Users» de la API de Tags | ✅ 0 usos / 0 reglas: no nos afectan |
+
+## Pendiente para la fase A y la ventana
+
+1. Fase A: diagnóstico, inventario, muestras de `App_Code`, preflight con valores esperados nuevos (última migración
+   del core **igual** a la de hoy; «Rock» en `PluginMigration` 296 → 307), **`19.9.0_llaves_rest.sql` en prod**,
+   ensayo de respaldo. **`web.config`: la plantilla `RockWeb/web.config` no cambió entre 19.8.1 y 19.9.0**
+   (`git diff 19.8.1 19.9.0 -- RockWeb/web.config` vacío): el de prod se queda como está, no hace falta fusionar.
+2. Kit con `New-KitUpgrade.ps1` desde esta rama (incluye `Styles\.nocompile` del kiosco).
+3. Retirar en la ventana `Blocks\QREVENT\TestCybersource.ascx(.cs)` (no compila desde la 19; páginas 850/851).
+4. Verificación en prod después de arrancar: Dar con un pago real (o donación de Q1), compra de boleto con pago + FEL,
+   check-in e **impresión en el iPad** del Mostrador, un iPhone que actualice su pase de Wallet, envío de un correo y
+   un WhatsApp de prueba, y que alguien del equipo de eventos abra la administración de sus inscripciones (hotfix 352
+   reordena esas reglas de seguridad).
