@@ -36,6 +36,26 @@
 > «Security Version Notice» de la 19 marca la 19.8.1 como vulnerable; la 19.9.0 trae 115 arreglos de seguridad, 0
 > migraciones del core y 11 hotfixes. Falta: pruebas en local, kit, fase A y ventana (ver `GUIA_PROXIMO_UPGRADE.md`).
 >
+> **2026-12-02 (cierre del día) — dónde quedamos. COMMITS LOCALES SIN PUSH** (Fredy: «no lo mandes, seguimos mañana»):
+>
+> | Rama | Commits locales sin push | Contenido |
+> |---|---|---|
+> | `Produccion_RockRMS_VidaReal_v19.8.1` | `664449eae8` | Reservas: servicio normal + una por cada fecha especial; «Aparece en la app desde»; script `Dev Tools/Sql/QREVENT_SundayService_ReservasEspeciales.sql` (ver `Rock.Blocks/QREVENT/CHANGES.md`, 2026-12-02) |
+> | `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0` | `4360a1ff90`, `7e731e1d46` y el de este bloque | Merge de lo anterior; lecciones 26–46 en `GUIA_PROXIMO_UPGRADE.md`; este estado |
+>
+> Pruebas locales de la 19.9.0 hechas (`upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`). La BD local `Rock19Test` ya tiene
+> el script de reservas especiales. Para retomar, en orden:
+> 1. Con el OK de Fredy: `git push origin Produccion_RockRMS_VidaReal_v19.8.1` y
+>    `git push origin Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`.
+> 2. Decidir si las reservas especiales se despliegan solas (desde la rama de prod, 19.8.1) o en la ventana de la
+>    19.9.0. Orden: SQL fuera de horario de reservas → `Rock.Blocks.dll` + bundles `SundayServiceCapacityAdmin` y
+>    `SundayServiceRegistration` juntos. Después, Fredy pone «Aparece en la app desde» a los 4 servicios de Navidad.
+> 3. Revisar en prod el Schedule 3 «Domingo 7:00 h» (en la copia local repite todos los días; `GUIA_PROXIMO_UPGRADE.md` §6).
+> 4. Upgrade 19.9.0: revisar si salió la 19.10, fase A en prod, kit y ventana.
+> 5. Segunda etapa de reservas (decidida por Fredy el 2026-12-02): horarios de cada semana automáticos, siempre 8
+>    semanas adelante, con la plantilla guardada y una pantalla más clara (análisis en la sesión del 2-dic: hoy solo
+>    se crean con «Aplicar plantilla», la plantilla no se guarda y en junio hubo 4 fines de semana sin horarios en la copia).
+>
 > | Ref | Commit | Qué es |
 > |---|---|---|
 > | `origin/Produccion_RockRMS_VidaReal_v19.8.1` | ver `git log` | **Rama por defecto y de trabajo**: lo que corre en prod (kit `c190618011` + `RockWeb/Themes/VidAventuracheckin/Styles/.nocompile`, aplicado en prod esa noche) + documentación |
