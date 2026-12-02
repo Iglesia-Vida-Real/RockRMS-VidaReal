@@ -29,7 +29,12 @@
 >   `Rock.WhatsApp`, webhooks, `RockWeb/Plugins`, tema del kiosco, reservas de servicios especiales, `Dev Tools`).
 >   Las únicas ramas remotas con commits propios fuera de ella son `hotfix-1.15.5` (histórica, ver §2).
 > - Trabajo nuevo: rama propia desde `Produccion_RockRMS_VidaReal_v19.8.1` y PR hacia ella. Próximo upgrade:
->   `Test_Update_19.8.1_a_<versión>` desde `Produccion_RockRMS_VidaReal_v19.8.1`.
+>   `Actualizacion_RockRMS_VidaReal_v<versión actual>_a_v<versión nueva>` desde `Produccion_RockRMS_VidaReal_v19.8.1`.
+>
+> **2026-12-02 — actualización a 19.9.0 en curso:** rama `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0` = rama de prod
+> (`464d447ba4`) + tag upstream `19.9.0` (merge sin conflictos; compila core, 8 plugins y Obsidian). Motivo: el aviso
+> «Security Version Notice» de la 19 marca la 19.8.1 como vulnerable; la 19.9.0 trae 115 arreglos de seguridad, 0
+> migraciones del core y 11 hotfixes. Falta: pruebas en local, kit, fase A y ventana (ver `GUIA_PROXIMO_UPGRADE.md`).
 >
 > | Ref | Commit | Qué es |
 > |---|---|---|

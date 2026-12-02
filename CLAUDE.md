@@ -15,7 +15,8 @@ menores sí procede); cero secretos en el repo.
   desplegar desde ella. `Produccion_RockRMS_VidaReal_v19.8.1` es la rama por defecto en GitHub desde el 2026-11-30.
   `develop` es un espejo viejo de upstream: no usarla. Las demás ramas del remoto vienen del fork
   de Rock: no tocarlas. Estado git y ramas: `docs/HANDOFF/ESTADO_REPO.md`.
-- El próximo upgrade crea su rama `Test_Update_19.8.1_a_<versión>` desde `Produccion_RockRMS_VidaReal_v19.8.1`.
+- Rama de cada actualización de Rock: `Actualizacion_RockRMS_VidaReal_v<versión actual>_a_v<versión nueva>`, creada desde
+  `Produccion_RockRMS_VidaReal_v19.8.1`. En curso (2026-12-02): `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`.
 - El repo en GitHub (`Iglesia-Vida-Real/RockRMS-VidaReal`) es **público** y se queda así (es fork de Rock de más de
   1 GB: GitHub no deja hacerlo privado sin soporte; ver `ESTADO_REPO.md`). Lo privado (mapa del servidor, inventario
   de accesos) va en el paquete de handoff `Handoff_VidaReal_2026-11-28`, fuera del repo.
