@@ -155,6 +155,78 @@ van dentro del kit, en `herramientas\`.
     `19.8.1_jobs_postupdate.sql`, `19.8.1_verificacion_d.sql`, `19.8.1_transacciones_nuevas.sql`,
     `checkins_recientes.sql`. Cuando un archivo nuevo hace falta en el servidor:
     `Copy-Item '\\tsclient\C\…\herramientas\<archivo>' . -Force` desde la carpeta `herramientas` del servidor.
+
+### Del upgrade 19.8.1 → 19.9.0 y del desarrollo en paralelo (2026-11-28 a 2026-12-02)
+
+Cada punto: qué falló → cómo se resolvió. Resultados de las pruebas en `upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`.
+
+26. **Build desde un clon limpio: `CS0246 'Ical'`** (y avisos MSB3268 de netstandard). Las DLLs que solo llegan por
+    archivos `.refresh` no estaban en `RockWeb\Bin` → paso 2b de `SETUP_DESARROLLO.md` §6.0 (copiarlas antes del build).
+27. **`npm run build-fast` sale con código −1 después de imprimir «DONE»** aunque generó todo → volver a correr; la
+    segunda pasada sale limpia. Verificar siempre fecha y tamaño del `.obs.js` (trampa 9 del `CLAUDE.md`).
+28. **`build-fast` no revisa tipos de TypeScript.** Un error de tipos pasa sin aviso → después del build:
+    `node_modules\.bin\vue-tsc --noEmit -p src\<Módulo>\tsconfig.json` (desde `Rock.JavaScript.Obsidian.Blocks`).
+29. **IIS Express con `/path` + `/port` da «Acceso denegado»** por la reserva de URL `http://*:6229/` → arrancar el
+    sitio por nombre: `iisexpress.exe /site:Rock19-6229`.
+30. **Después de copiar una DLL a `RockWeb\Bin` la página sale en blanco 1–2 min** (el sitio se reinicia; trampa 10).
+    No es un error: esperar y recargar antes de diagnosticar.
+31. **SQL con un Guid de Rock escrito de memoria** (el del «REST user») devolvía 0 filas sin error → copiar los Guid
+    de `Rock/SystemGuid/*.cs`, nunca de memoria, y probar el script contra la copia local.
+32. **Literal de fecha en T-SQL: error de conversión** según el idioma del login → `CONVERT( datetime, '2026-12-02
+    00:00:00', 120 )` o un parámetro, nunca `'02/12/2026'`.
+33. **`sed` con `\n` en Git Bash pegaba líneas** al editar Markdown, y **no hay Python** en la PC de desarrollo →
+    editar con el editor (o la herramienta Edit de Claude) y revisar finales de línea con `git ls-files --eol <archivo>`
+    antes del commit (el índice guarda LF; `core.autocrlf=true`).
+34. **El primer respaldo `.bundle` del repo no traía una rama** (se creó mientras se armaba) → regenerarlo al final y
+    contar ramas y tags del bundle (`git bundle list-heads`) contra el remoto.
+35. **Wallet: 404 de prueba no concluyentes en local** (el certificado de Apple está cifrado con las llaves de prod) →
+    en local solo `POST /api/vidareal/wallet/v1/log`; el flujo con iPhone se verifica en prod.
+36. **Cambios en GitHub que nadie pidió** (una rama, tags `archivo/*`, un push) → se revirtieron. Regla: no crear ni
+    borrar ramas o tags, ni hacer push, sin que Fredy lo pida por nombre; no tocar las ramas que vienen de Rock.
+37. **Documentar algo antes de que pase** (se escribió «rama por defecto cambiada» cuando aún faltaba el permiso de
+    admin) → documentar después de verificarlo en GitHub o en el servidor.
+38. **Probar el servidor sin pasar por la pantalla** (2026-12-02): las acciones Obsidian se llaman desde la consola del
+    navegador con sesión iniciada: `fetch('/api/v2/BlockActions/<Guid página>/<Guid bloque>/<Acción>', { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ __context: { pageParameters: {} }, bag: {…} }) })`.
+    Los Guid salen de la pestaña Red al usar la pantalla. Así se prueba que el servidor valida lo mismo que la
+    pantalla (p. ej. que no deje apartar un servicio que la app no muestra). Solo en local.
+39. **Revisar contra versiones futuras de Rock antes de hacer commit** (2026-12-02): `git fetch upstream hotfix-19.10
+    develop --no-tags` (solo lectura) y `git grep` de cada API de Rock que use el cambio en las cuatro referencias
+    (rama de prod, rama del upgrade, `upstream/hotfix-19.10`, `upstream/develop`); leer con `git diff` los archivos de
+    Rock que cambien. Lo que se vio en `develop` (20.x): sigue en EF6 y `new RockContext()` sigue valiendo, pero Spark
+    está pasando a `RockApp.Current.CreateRockContext()` y al prefijo `#if NETFRAMEWORK`. El módulo QREVENT usa
+    `new RockContext()` y `Database.SqlQuery` en todos sus bloques: revisarlo en el upgrade a la 20.
+40. **Holds vencidos que no se limpian en la BD de desarrollo.** En prod, el job 122 «Limpiar Hold reservas» (cada
+    5 min, `EXEC sp_SundayServiceCleanupExpiredHolds`) los borra; en una BD de dev **aislada** los jobs están
+    apagados y solo se borran cuando alguien vuelve a apartar en el mismo cupo. Síntoma en dev: «No puedes desactivar:
+    tiene N holds» o «Holds 1» que no baja. Solución en dev: correr ese SP a mano (`sqlcmd -I`). Primero se creyó
+    que era un defecto de prod: **verificar los jobs de prod antes de dar por buena una conclusión sacada de dev**.
+41. **El traductor puede cambiar etiquetas del bloque de configuración**: en local (idioma ES) «Holds» de la lista de
+    la semana se vio como «Reservas»; en prod se ve «Holds». Es la trampa 4 del `CLAUDE.md`: al leer capturas o
+    textos de prueba, no confundir la etiqueta traducida con un dato; marcarla con `notranslate` si confunde al
+    ministerio.
+42. **`sqlcmd` sin `-I` no puede borrar ni actualizar tablas con índices filtrados** («incorrect settings:
+    'QUOTED_IDENTIFIER'», p. ej. `AttributeValue`, `SundayServiceReservation`) → usar siempre `sqlcmd -I`.
+43. **Una revisión independiente antes del commit encontró lo que la primera no vio** (2026-12-02): un choque con la
+    regla de negocio «una reserva activa por persona» y un riesgo de caché de Rock si se crea un atributo dentro de
+    una transacción que se revierte. Para cambios de producción: pedir a un segundo agente (o persona) que revise el
+    `git diff` **sin** darle las conclusiones propias, verificar cada hallazgo en el código antes de aceptarlo y
+    volver a probar después de corregir. Regla técnica que salió de ahí: crear atributos, categorías y otras
+    entidades cacheadas de Rock **fuera** de la transacción del guardado.
+44. **Un agente también se equivoca: verificar sus hallazgos en los datos antes de actuar** (2026-12-02). Un análisis
+    dijo que el correo «Tu horario fue actualizado» nunca salía porque el Lava compara `EsReemplazo` con `'Yes'` y el
+    bloque manda `"True"`. Falso: el atributo es de tipo Sí/No y el filtro `Attribute:'…'` de Lava devuelve el texto
+    formateado («Yes»/«No»). Se comprobó con el tipo de campo en la BD y no se tocó nada. Lo mismo pasó con la lección
+    40 (holds «que nunca se limpian»): era solo la BD de dev con los jobs apagados.
+45. **Cuando un requisito obliga a un script de BD, juntar en él lo que antes se evitó** (2026-12-02). La fecha
+    «Aparece en la app desde» se guardó primero como atributo de Rock para no tocar la BD; al decidirse que la regla de
+    reservas sí necesitaba columna, índice y SP, la fecha pasó a una columna del cupo en el mismo script y se borró
+    todo el manejo del atributo (creación en tiempo de ejecución, caché, transacción, concurrencia). Menos código y
+    menos riesgo. Los scripts del módulo siguen el patrón de `QREVENT_SundayService_SlotSettings.sql`: idempotentes,
+    con encabezado (qué hace, orden de despliegue, cómo revertir), y el DLL detecta sus columnas (`SchemaCheck`) para
+    funcionar antes y después de correrlos.
+46. `sqlcmd`: `-W` (quitar espacios) y `-y 0` (columnas largas) no se pueden usar juntos; para ver textos largos (Lava,
+    definiciones de SP) usar solo `-y 0` o `OBJECT_DEFINITION` con `-o archivo`.
 ---
 
 ## 5. Checklist corta para el próximo upgrade
@@ -176,6 +248,11 @@ van dentro del kit, en `herramientas\`.
 
 - **Rama de producción en GitHub:** todo lo propio está en `Produccion_RockRMS_VidaReal_v19.8.1` (tag `vidareal-prod-20261127` = lo que corre en prod). Es la rama por defecto en GitHub desde el 2026-11-30. El repo sigue **público**: GitHub no deja hacer privado un fork de más de 1 GB sin pedirlo a soporte (ver `ESTADO_REPO.md`).
 - **Accesos no transferidos**: VM SQL, login sysadmin, Azure (sin ellos no se pueden usar los respaldos automáticos).
+- **Horario «Domingo 7:00 h» (Schedule 3) en prod:** en la copia local (modificado el 2026-11-20) su regla repite
+  **todos los días** (`BYDAY=SU,MO,TU,WE,TH,FR,SA`). Si en prod está igual, «Aplicar plantilla» crearía cupos de 7:00
+  de lunes a sábado. Revisarlo en prod antes de aplicar la plantilla y antes de la automatización de horarios.
+- **Despliegue de reservas especiales** (2026-12-02): SQL `QREVENT_SundayService_ReservasEspeciales.sql` y luego
+  `Rock.Blocks.dll` + bundles `SundayServiceCapacityAdmin` y `SundayServiceRegistration` (ver `Rock.Blocks/QREVENT/CHANGES.md`).
 - **Mover el código propio del core a plugins** (recomendación de `CAMBIOS_VS_UPSTREAM.md`): cada upgrade sería mucho
   más corto.
 - **`App_Code\WhatsAppSms.ashx.cs`**: prod tiene una versión anterior a la del repo (sin la atribución del remitente
