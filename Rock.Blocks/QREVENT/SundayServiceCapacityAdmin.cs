@@ -542,7 +542,7 @@ ORDER BY s.OccurrenceDate, sch.[Name]";
 
                     if ( day < 0 )
                     {
-                        warnings.Add( $"'{sch.Name}' no tiene día definido (BYDAY) en su calendario; se omitió." );
+                        warnings.Add( $"'{sch.Name}' no tiene día en Rock; se omitió." );
                         continue;
                     }
 
@@ -752,12 +752,12 @@ VALUES ( @CampusId, @OccurrenceDate, @ScheduleId, @Capacity, 0, 0, 1, GETDATE(),
 
                 foreach ( var i in bag.items )
                 {
+                    // showInApp queda en true: la visibilidad se maneja con la casilla del modo normal, como antes del 2026-12-03.
                     var item = new SundayServiceTemplateStore.TemplateItem
                     {
                         scheduleId = i.scheduleId,
                         dayOfWeek = i.dayOfWeek,
-                        capacity = i.capacity,
-                        showInApp = i.showInApp
+                        capacity = i.capacity
                     };
 
                     if ( i.scheduleId > 0 )
@@ -777,7 +777,7 @@ VALUES ( @CampusId, @OccurrenceDate, @ScheduleId, @Capacity, 0, 0, 1, GETDATE(),
                         var isInTemplate = currentDays.TryGetValue( i.scheduleId, out var savedDay );
                         if ( !isInTemplate && !IsAddable( schedule, serviceTimesId ) )
                         {
-                            return ActionBadRequest( $"«{schedule.Name}» no se puede agregar: debe ser un horario activo de «Service Times», semanal y con día." );
+                            return ActionBadRequest( $"«{schedule.Name}» no se puede agregar: en Rock ya no es un horario semanal activo. Pulsa «Cancelar» y vuelve a abrir la plantilla." );
                         }
 
                         // El día no lo elige la pantalla: es el ya guardado o, si el horario es nuevo en la plantilla, su primer día en Rock.
@@ -825,7 +825,7 @@ VALUES ( @CampusId, @OccurrenceDate, @ScheduleId, @Capacity, 0, 0, 1, GETDATE(),
                 var toCreate = entries.Where( e => e.New != null ).ToList();
                 if ( toCreate.Count > 0 && serviceTimesId == 0 )
                 {
-                    return ActionBadRequest( "No se puede crear el horario: Rock no tiene la categoría de horarios «Service Times»." );
+                    return ActionBadRequest( "No se puede crear el horario: en Rock falta la categoría de horarios «Service Times». Avisa a TI." );
                 }
 
                 var stamp = SundayServiceTemplateStore.Save( bag.campusId, bag.stamp, RequestContext.CurrentPerson.PrimaryAliasId, () =>
@@ -1653,22 +1653,20 @@ WHERE s.CampusId = @CampusId
             return rockDays.Count > 0 ? ( int ) rockDays[0] : -1;
         }
 
-        /// <summary>Aviso de la fila cuando el día de la plantilla no es, sin más, el del horario en Rock; null si coinciden.</summary>
+        /// <summary>Nota de la fila cuando el día de la plantilla no es, sin más, el del horario en Rock; null si coinciden.</summary>
         private static string BuildDayWarning( int day, List<DayOfWeek> rockDays )
         {
             if ( day < 0 )
             {
-                return "Este horario no tiene día en Rock: quítalo, no se puede generar.";
+                return "Este horario no tiene día en Rock: quítalo de la plantilla.";
             }
 
-            if ( rockDays.Count > 1 )
+            if ( !rockDays.Contains( ( DayOfWeek ) day ) )
             {
-                return $"En Rock este horario tiene varios días; la plantilla solo crea el {DayName( day )}.";
+                return $"En Rock este horario ya no es de {DayName( day )}; aquí se sigue usando el {DayName( day )}.";
             }
 
-            return rockDays.Count == 1 && ( int ) rockDays[0] == day
-                ? null
-                : $"En Rock este horario ya no es de {DayName( day )}; la plantilla lo sigue creando el {DayName( day )}.";
+            return rockDays.Count > 1 ? $"En Rock este horario también tiene otros días; aquí solo se usa el {DayName( day )}." : null;
         }
 
         /// <summary>Día en español y en minúsculas («domingo»).</summary>
@@ -1732,9 +1730,15 @@ WHERE s.CampusId = @CampusId
                 return "Hay un horario sin día: quítalo de la plantilla, no se puede generar.";
             }
 
-            if ( items.Any( i => i.capacity < 0 || i.capacity > SundayServiceTemplateStore.MaxCapacity ) )
+            // Capacidad 0 no se guarda (el JSON ya guardado y «Aplicar plantilla» sí la toleran): un horario que no se ofrece se quita.
+            if ( items.Any( i => i.capacity < 1 ) )
             {
-                return $"La capacidad de cada horario debe estar entre 0 y {SundayServiceTemplateStore.MaxCapacity}.";
+                return "Pon cuántos lugares tiene cada horario (mínimo 1). Para no ofrecer un horario, quítalo.";
+            }
+
+            if ( items.Any( i => i.capacity > SundayServiceTemplateStore.MaxCapacity ) )
+            {
+                return $"La capacidad de cada horario no puede pasar de {SundayServiceTemplateStore.MaxCapacity}.";
             }
 
             if ( items.Any( i => i.scheduleId <= 0 && !TryParseTime( i.time, out _ ) ) )
@@ -1808,7 +1812,6 @@ WHERE x.rn = 1",
                 {
                     var row = ToScheduleBag<TemplateRowBag>( s, i.dayOfWeek );
                     row.capacity = i.capacity;
-                    row.showInApp = i.showInApp;
                     return row;
                 } );
 
@@ -2028,9 +2031,6 @@ WHERE x.rn = 1",
         public class TemplateRowBag : ScheduleBag
         {
             public int capacity { get; set; }
-
-            /// <summary>false = las fechas nuevas de este horario no aparecen en la app de reservas.</summary>
-            public bool showInApp { get; set; }
         }
 
         public class TemplateBag
@@ -2045,7 +2045,7 @@ WHERE x.rn = 1",
 
             public List<TemplateRowBag> rows { get; set; }
 
-            /// <summary>Horarios activos de «Service Times», semanales y con día. La pantalla oculta los que ya están en la plantilla.</summary>
+            /// <summary>Horarios activos de «Service Times», semanales y con día. «Agregar horario» usa el de ese día y hora si ya existe.</summary>
             public List<ScheduleBag> availableSchedules { get; set; }
 
             /// <summary>Solo al guardar: resultado para mostrar.</summary>
@@ -2063,8 +2063,8 @@ WHERE x.rn = 1",
             /// <summary>HH:mm (24 h). Solo para un horario nuevo.</summary>
             public string time { get; set; }
 
+            /// <summary>Lugares del horario (mínimo 1). La visibilidad no viaja: se guarda siempre visible.</summary>
             public int capacity { get; set; }
-            public bool showInApp { get; set; }
         }
 
         public class SaveTemplateRequestBag

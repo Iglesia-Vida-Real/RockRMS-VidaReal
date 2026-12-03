@@ -31,6 +31,7 @@ Detalle técnico: `Rock.Blocks/QREVENT/CHANGES.md` y `Rock.JavaScript.Obsidian.B
    nada). **«Visible en la app»** se aplica **al instante**, sin pulsar «Aplicar plantilla», a todas las fechas de
    ese horario del rango de arriba (de hoy en adelante): desmárcalo y ese horario deja de salir en la página de
    reservas. Si en el rango hay fechas visibles y ocultas, la casilla queda a medias y dice «(N ocultas)».
+   La **Capacidad** que cambies aquí vale solo para ese «Aplicar plantilla» (lo dice una nota bajo la fila).
    Para agregar o quitar horarios, o dejar fija una capacidad: **Editar plantilla** (ver abajo).
 3. Opciones:
    - **Sobrescribir capacidad y «visible en la app»** de las fechas que ya existen (nunca por debajo de lo tomado).
@@ -47,20 +48,22 @@ normales de ese día.
 
 Cada sede tiene su propia plantilla. Para cambiarla: elige la **Sede** → **Editar plantilla**.
 
-1. En cada fila: **Capacidad** y **«Visible en la app (fechas nuevas)»**. El día y la hora no se cambian.
+1. En cada fila: **Capacidad** (mínimo 1; para no ofrecer un horario, quítalo). El día y la hora no se cambian.
+   «Visible en la app» no se edita aquí: es la casilla de la fila, fuera de la edición.
 2. **Quitar** saca el horario de la plantilla. No borra sus fechas ni sus reservas: solo deja de crear fechas.
-3. **Agregar horario:** «Elegir uno que ya existe» (horarios semanales de Rock) o «Crear horario nuevo» (día y
-   hora; se llamará, por ejemplo, «Domingo 9:30 h»).
-4. **Guardar plantilla** (o **Cancelar** para descartar).
+3. **Agregar horario:** elige **día** y **hora de inicio** y pulsa **Agregar**. Debajo dice qué pasará: se usa el
+   horario de Rock de ese día y hora si ya existe o, si no, se crea al guardar (por ejemplo, «Domingo 9:30 h»).
+4. **Guardar plantilla** (se habilita cuando hay cambios) o **Cancelar** (si hay cambios, pide confirmación).
 5. Después, **Aplicar plantilla** con el rango que quieras: guardar la plantilla no crea fechas por sí solo.
 
 Para saber:
 
-- Para **cambiar la hora** de un servicio: agrega el horario nuevo y quita el anterior.
+- Para **cambiar la hora** de un servicio: quita el horario y agrega uno con la nueva hora.
 - La **puerta** acepta sola los horarios de la plantilla guardada de su sede: no hay que configurar el escáner.
-- Cada horario crea fechas de **un solo día de la semana**, el que muestra su fila.
-- Una sede que nunca guardó su plantilla muestra los horarios de siempre y un aviso; queda guardada la primera
-  vez que pulses «Guardar plantilla».
+- Cada horario crea fechas de **un solo día de la semana**, el suyo. Si en Rock tiene además otros días, al
+  editar lo dice una nota gris: no es un error.
+- Una sede que nunca guardó su plantilla muestra los horarios de siempre y un aviso: abre «Editar plantilla»,
+  revisa los horarios y pulsa «Guardar plantilla».
 - Si sale «Otra persona guardó la plantilla…»: **Cancelar** y repetir el cambio.
 
 ## Pestaña «Servicios especiales» (Nochebuena, Año Nuevo, un domingo distinto)

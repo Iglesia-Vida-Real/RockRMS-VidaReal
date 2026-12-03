@@ -63,7 +63,7 @@ namespace Rock.Blocks.QREVENT
 
             public int capacity { get; set; }
 
-            /// <summary>false = las fechas nuevas de este horario no aparecen en la app de reservas.</summary>
+            /// <summary>Sin uso: se guarda siempre true y nadie lo lee. Sigue aquí por compatibilidad del JSON ya guardado.</summary>
             public bool showInApp { get; set; } = true;
         }
 

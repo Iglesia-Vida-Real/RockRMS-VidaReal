@@ -1,6 +1,6 @@
 # QREVENT — Modulo de Check-in con QR (Frontend Obsidian)
 
-Última actualización: 2026-12-03 (ver la última sección)
+Última actualización: 2026-12-03 (b) (ver las dos últimas secciones)
 
 ## Que es este directorio
 
@@ -1341,3 +1341,50 @@ Contraparte de servidor: `Rock.Blocks/QREVENT/CHANGES.md`, sección del 2026-12-
 **Verificación.** `npx vue-tsc --noEmit -p src\QREVENT\tsconfig.json`: 0 errores. No se generó el bundle ni se probó
 en el navegador en esta sesión (el sitio local estaba en uso): falta `npm run build`, copiar DLL + bundle juntos y
 la prueba manual (guardar, agregar existente y nuevo, quitar, dos pestañas a la vez, cambio de sede, 375 px).
+
+## 2026-12-03 (b) — SundayServiceCapacityAdmin: «Editar plantilla» más claro
+
+Contraparte de servidor: `Rock.Blocks/QREVENT/CHANGES.md`, sección 2026-12-03 (b). DLL y bundle van juntos. **No cambia
+la generación de cupos, las reservas, la puerta ni el check-in**: «Aplicar plantilla» manda lo mismo que antes.
+
+**`SundayServiceCapacityAdmin.obs`, tarjeta «Plantilla de horarios»:**
+1. **Nota de varios días discreta.** El `warning` del servidor se ve solo al editar, como nota gris bajo el nombre
+   (`caTplNote caMuted caSmall`); la de «sin día» sigue resaltada (`caKeepNote`) porque impide guardar. La fila ya no
+   se descuadra: `.caTplEditMain` ocupa el espacio libre y `.caTplEditRows .caTplRight` no se parte ni se encoge
+   («Capacidad» y «Quitar» quedan en la misma columna en todas las filas).
+2. **Día y hora sin repetir.** `nameSaysDayTime(row)` oculta «domingo · 07:00» cuando el nombre ya lo dice
+   («Domingo 7:00 h»); compara sin acentos ni mayúsculas y trata «07:00» como «7:00» (`plainText`). «Check In - Prueba»
+   sí lo muestra. Vale en modo normal y en edición.
+3. **Un solo «Visible en la app».** Fuera la casilla «Visible en la app (fechas nuevas)» de la edición y la nota «(las
+   fechas nuevas se crean ocultas)». `row.showInApp` vuelve a empezar en true y `syncRowsVisibility` sigue siempre el
+   estado real del rango (se quitó el `return` con plantilla guardada): igual que antes del 2026-12-03. La casilla del
+   modo normal no cambió. La pantalla ya no manda ni lee `showInApp` de la plantilla.
+4. **Capacidad del modo normal.** Sigue editable y vale solo para ese «Aplicar plantilla». `TemplateRow` guarda además
+   `templateCapacity`; si difieren, bajo la fila sale «Solo para este «Aplicar»; para dejarla fija usa «Editar
+   plantilla».» (`.caTplCapNote`, fuera de la fila para no moverla). «Editar plantilla» parte de la capacidad de la
+   plantilla, no de la cambiada a mano en el modo normal (antes copiaba la que hubiera en pantalla).
+5. **Agregar horario en un paso.** Fuera el selector «Elegir uno que ya existe / Crear horario nuevo» y el desplegable
+   de horarios de Rock (`addMode`, `addScheduleId`, `addError`, `setAddMode`, `availableToAdd`, `addScheduleToDraft`,
+   `addExisting`, `newName`, `addNew`). Queda Día (por omisión domingo) + Hora de inicio + «Agregar» (`addRow`). El
+   computado `addPlan` decide y lo dice debajo: «Se usará el horario «X» que ya existe en Rock.» (hay uno activo de
+   ese día y hora en `availableSchedules`; si hay varios, el de menor Id, como el servidor), «Se creará el horario
+   «Domingo 9:30 h» al guardar.» (fila con `scheduleId` 0) o, en rojo y con «Agregar» apagado, «Ese día y hora ya
+   están en la plantilla: «X».» (antes este mensaje salía después de pulsar «Agregar»). La fila nueva entra con la
+   capacidad más repetida de la edición (`usualCapacity`; 0 si no hay ninguna válida, y la validación pide llenarla).
+6. **Capacidad mínima 1 al guardar** (`draftError`, mismo texto que el servidor).
+7. **Textos y cuidado de cambios.** Nota de cabecera y aviso de «sede sin plantilla guardada» nuevos, sin mencionar
+   «el bloque». «Guardar plantilla» solo se habilita si la edición difiere de lo cargado (`draftChanged`: horarios y
+   capacidades, sin importar el orden) o si la sede no tiene plantilla guardada (`canSaveDraft`); sin cambios dice
+   «Sin cambios». «Cancelar» con cambios pide confirmación con `confirm` de `@Obsidian/Utility/dialogs` (el mismo
+   que usa `Eventos/eventAdmin.obs`; sus botones son los de Rock: «OK» y «Cancelar»). El aviso al cambiar de sede con
+   la edición abierta no cambió.
+
+**Regresiones revisadas.** `saveBusy` y `tplBusy` siguen liberándose en `finally` (no se tocaron esos `try`); cadena
+`v-if / v-else-if` de la tarjeta intacta; sin timers ni listeners nuevos; las pestañas «Servicios especiales» y
+«Métricas» no se tocaron (`caChoice` y `caKeepNote` siguen usándose ahí). Textos dinámicos nuevos en `notranslate`.
+
+**Verificación.** `npx vue-tsc --noEmit -p src/QREVENT/tsconfig.json`: 0 errores. `eslint` del archivo: los mismos 12
+avisos de antes, ninguno en líneas nuevas. Diseño revisado con una maqueta estática que usa el CSS real del archivo a
+1280, 650 y 375 px (sin desbordes; «Quitar» y «Capacidad» alineados). **No se generó el bundle ni se probó en el sitio**
+(estaba en uso): falta `npm run build`, copiar DLL + bundle juntos y la prueba manual (agregar un día y hora que ya
+existe y uno nuevo, guardar sin cambios, cancelar con cambios, capacidad 0, sede sin plantilla, 375 px).

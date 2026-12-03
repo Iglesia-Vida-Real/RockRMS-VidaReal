@@ -133,4 +133,14 @@ SELECT IS_SRVROLEMEMBER('sysadmin') AS EsSysadmin, IS_SRVROLEMEMBER('dbcreator')
             WHEN HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'BACKUP DATABASE') = 1
             THEN 'REVISAR: puede respaldar pero NO restaurar (la reversa total necesita otra cuenta)'
             ELSE 'REVISAR: no puede respaldar con esta cuenta' END AS Resultado;
+PRINT '== 13. Horarios de reservas que en Rock repiten varios días (p. ej. «Domingo 7:00 h» con BYDAY de los 7 días)';
+-- En la copia local Rock19Test el Schedule 3 quedó con los 7 días por una prueba de check-in del 2026-11-20; en la copia
+-- de prod anterior era solo domingo. Desde el 2026-12-03 la plantilla crea un solo día por horario, así que no rompe
+-- nada; esto es para saber si en prod hay que corregir el horario en Rock (Admin → Horarios → Editar → solo domingo).
+-- Esperado: 0 filas.
+SELECT sch.Id, sch.[Name], SUBSTRING( sch.iCalendarContent, CHARINDEX( 'RRULE:', sch.iCalendarContent ), 60 ) AS Regla
+FROM dbo.Schedule sch
+WHERE sch.Id IN ( SELECT DISTINCT ScheduleId FROM dbo.SundayServiceSlot WHERE OccurrenceDate >= DATEADD( day, -60, CAST( GETDATE() AS date ) ) )
+    AND sch.iCalendarContent LIKE '%BYDAY=%,%';
+
 PRINT '== Fin. Nada se modificó.';

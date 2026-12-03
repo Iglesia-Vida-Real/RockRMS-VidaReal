@@ -127,7 +127,6 @@ namespace Rock.Tests.VidaReal.Blocks.QREVENT
                 itemType.GetProperty( "dayOfWeek" ).SetValue( item, i.Day );
                 itemType.GetProperty( "time" ).SetValue( item, i.Time );
                 itemType.GetProperty( "capacity" ).SetValue( item, i.Capacity );
-                itemType.GetProperty( "showInApp" ).SetValue( item, true );
                 list.Add( item );
             }
 
@@ -345,16 +344,24 @@ namespace Rock.Tests.VidaReal.Blocks.QREVENT
         public void BuildDayWarning_AvisaSoloCuandoRockNoCoincide()
         {
             Assert.IsNull( DayWarning( 6, ICalSabado ), "Un horario de un solo día que coincide no lleva aviso." );
-            Assert.AreEqual( "En Rock este horario tiene varios días; la plantilla solo crea el domingo.", DayWarning( 0, ICalDomingoTodosLosDias ) );
-            StringAssert.Contains( DayWarning( -1, ICalDiario ), "no tiene día" );
-            StringAssert.Contains( DayWarning( 0, ICalSabado ), "ya no es de domingo" );
+            Assert.AreEqual( "En Rock este horario también tiene otros días; aquí solo se usa el domingo.", DayWarning( 0, ICalDomingoTodosLosDias ) );
+            Assert.AreEqual( "Este horario no tiene día en Rock: quítalo de la plantilla.", DayWarning( -1, ICalDiario ) );
+            Assert.AreEqual( "En Rock este horario ya no es de domingo; aquí se sigue usando el domingo.", DayWarning( 0, ICalSabado ) );
             StringAssert.Contains( DayWarning( 0, ICalDiario ), "ya no es de domingo" );
+        }
+
+        [TestMethod]
+        public void BuildDayWarning_VariosDiasSinElDeLaPlantilla_DiceQueYaNoEsDeEseDia()
+        {
+            // «También tiene otros días» sería falso: el martes no está entre los días del horario (lunes y domingo).
+            StringAssert.Contains( DayWarning( 2, ICalLunesYDomingo ), "ya no es de martes" );
+            StringAssert.Contains( DayWarning( 0, ICalLunesYDomingo ), "también tiene otros días" );
         }
 
         [TestMethod]
         public void IsWeeklySchedule_SoloSemanalesConDiaYHora()
         {
-            // Lo que se ofrece en «Elegir uno que ya existe» y se reutiliza al crear un horario.
+            // Los horarios que «Agregar horario» puede usar o reutilizar por día y hora.
             Assert.IsTrue( ( bool ) Admin( "IsWeeklySchedule", ICalDomingoTodosLosDias ) );
             Assert.IsTrue( ( bool ) Admin( "IsWeeklySchedule", ICalSabado ) );
             Assert.IsFalse( ( bool ) Admin( "IsWeeklySchedule", ICalDiario ) );
@@ -462,7 +469,15 @@ namespace Rock.Tests.VidaReal.Blocks.QREVENT
         public void ValidateTemplateItems_PlantillaNormal_EsValida()
         {
             // Dos horarios de Rock y uno nuevo; capacidad en los dos extremos permitidos.
-            Assert.IsNull( Validate( (3, 0, null, 900), (1, 6, null, 0), (0, 0, "09:30", 100000) ) );
+            Assert.IsNull( Validate( (3, 0, null, 900), (1, 6, null, 1), (0, 0, "09:30", 100000) ) );
+        }
+
+        [TestMethod]
+        public void SaveTemplateItemBag_NoLlevaVisibilidad()
+        {
+            // La visibilidad se maneja con la casilla del modo normal y la plantilla se guarda siempre visible.
+            // Si el bag volviera a tener showInApp, una pantalla que no lo mande lo guardaría en false.
+            Assert.IsNull( typeof( SundayServiceCapacityAdmin ).GetNestedType( "SaveTemplateItemBag" )?.GetProperty( "showInApp" ) );
         }
 
         [TestMethod]
@@ -481,11 +496,19 @@ namespace Rock.Tests.VidaReal.Blocks.QREVENT
         }
 
         [TestMethod]
+        [DataRow( 0, DisplayName = "0: un horario que no se ofrece se quita" )]
         [DataRow( -1 )]
-        [DataRow( 100001 )]
-        public void ValidateTemplateItems_CapacidadFueraDeRango_NoSeGuarda( int capacity )
+        public void ValidateTemplateItems_CapacidadMenorQueUno_NoSeGuarda( int capacity )
         {
-            StringAssert.Contains( Validate( (3, 0, null, capacity) ), "capacidad" );
+            Assert.AreEqual(
+                "Pon cuántos lugares tiene cada horario (mínimo 1). Para no ofrecer un horario, quítalo.",
+                Validate( (3, 0, null, 900), (4, 0, null, capacity) ) );
+        }
+
+        [TestMethod]
+        public void ValidateTemplateItems_CapacidadSobreElTope_NoSeGuarda()
+        {
+            StringAssert.Contains( Validate( (3, 0, null, 100001) ), "no puede pasar de 100000" );
         }
 
         [TestMethod]

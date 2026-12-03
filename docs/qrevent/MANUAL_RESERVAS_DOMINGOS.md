@@ -103,15 +103,18 @@ Arriba se elige la **Sede**. Hay tres pestañas:
   - **Visible en la app**: se aplica **al instante** a todas las fechas de ese horario dentro del rango (de hoy en
     adelante). Si en el rango hay fechas visibles y ocultas, queda a medias y dice «(N ocultas)».
   - **Capacidad**: lugares para las fechas que se creen o actualicen. Viene de la plantilla guardada; si la
-    cambias aquí vale solo para esa aplicación (para dejarla fija: «Editar plantilla»).
+    cambias aquí vale solo para ese «Aplicar plantilla» y la pantalla lo recuerda con una nota bajo la fila (para
+    dejarla fija: «Editar plantilla»).
   - **Sobrescribir la capacidad** de las fechas que ya existen y **Desactivar los horarios que no estén en la
     plantilla** (solo sin reservas; nunca toca un servicio especial).
-  - **Editar plantilla** (botón arriba a la derecha de la tarjeta): agregar o quitar horarios y fijar la capacidad
-    y el «Visible en la app» con que se crean las fechas nuevas. Ver §4.10.
-  - **Cada horario crea fechas de un solo día de la semana**: el que muestra su fila. Si en Rock ese horario tiene
-    varios días (pasa con los que también usa el check-in), la fila lo avisa y la plantilla solo crea el suyo.
-  - Una sede que todavía no guardó su plantilla muestra los horarios de siempre (los configurados en el bloque) y
-    un aviso; queda guardada la primera vez que se pulsa «Guardar plantilla».
+  - **Editar plantilla** (botón arriba a la derecha de la tarjeta): agregar o quitar horarios y fijar su
+    capacidad. Ver §4.10. La visibilidad no se edita ahí: es la casilla «Visible en la app» de esta misma fila.
+  - **Cada horario crea fechas de un solo día de la semana**: el suyo. El día y la hora se muestran junto al
+    nombre solo cuando el nombre no los dice ya («Domingo 7:00 h» no los repite). Si en Rock ese horario tiene
+    varios días (pasa con los que también usa el check-in), al editar la plantilla una nota gris lo dice; aquí
+    solo se usa el suyo.
+  - Una sede que todavía no guardó su plantilla muestra los horarios de siempre y un aviso: abre «Editar
+    plantilla», revisa los horarios y pulsa «Guardar plantilla».
 - **Disponibilidad del rango**: cada servicio con lugares, reservados, ingresaron, apartados, disponibles y
   «Puerta 8:45 a 10:20». Botones:
   - **Editar**: lugares, «La puerta abre a las», «La puerta cierra a las», «Mostrar en la app de reservas».
@@ -212,23 +215,23 @@ Editar → «La puerta cierra a las» con la hora actual → Guardar. (Ocultarlo
 Para cuando una sede abre un servicio nuevo cada semana, deja de tener uno o cambia su capacidad de siempre.
 
 1. 862 → **Semana normal** → elige la **Sede** → en «Plantilla de horarios», **Editar plantilla**.
-2. En cada fila puedes cambiar la **Capacidad** y **«Visible en la app (fechas nuevas)»** (desmarcado = las fechas
-   que se creen de ese horario nacen ocultas). El día y la hora no se cambian: vienen del horario de Rock.
+2. En cada fila puedes cambiar la **Capacidad** (mínimo 1 lugar; para no ofrecer un horario, quítalo). El día y la
+   hora no se cambian. La visibilidad no se edita aquí: se maneja con «Visible en la app», fuera de la edición.
 3. **Quitar** saca el horario de la plantilla. **No borra sus fechas ni sus reservas**: solo deja de crear fechas
    nuevas. Si ya hay fechas creadas que no habrá, ocúltalas o desactívalas (§4.6 y §4.7).
-4. **Agregar horario**, dos caminos:
-   - **Elegir uno que ya existe**: la lista trae los horarios semanales activos de Rock (categoría «Service
-     Times») que aún no están en la plantilla.
-   - **Crear horario nuevo**: elige **día** y **hora de inicio**. Se llamará, por ejemplo, «Domingo 9:30 h». Si en
-     Rock ya hay un horario activo de ese día y hora se usa ese; si no, se crea al guardar.
-5. **Guardar plantilla.** El aviso verde confirma y dice si se creó un horario en Rock. **Cancelar** descarta los
-   cambios.
+4. **Agregar horario**: elige el **día** (por omisión, domingo) y la **hora de inicio** y pulsa **Agregar**. Debajo
+   la pantalla dice qué pasará: «Se usará el horario «…» que ya existe en Rock» (si Rock ya tiene uno activo de
+   ese día y hora) o «Se creará el horario «Domingo 9:30 h» al guardar». La fila nueva entra con la capacidad
+   más usada en la plantilla; revísala.
+5. **Guardar plantilla** se habilita cuando hay cambios (si no, dice «Sin cambios»); en una sede que aún no
+   guardó su plantilla se puede guardar tal cual. El aviso verde confirma y dice si se creó un horario en Rock.
+   **Cancelar** descarta los cambios; si los hay, pide confirmación.
 6. Para que el horario nuevo tenga fechas: elige el rango y pulsa **Aplicar plantilla** (§4.1). Guardar la
    plantilla **no** crea fechas por sí solo.
 
 Notas:
 
-- **Cambiar la hora de un servicio** (por ejemplo, de 9:00 a 9:30): agrega el horario nuevo y quita el anterior.
+- **Cambiar la hora de un servicio** (por ejemplo, de 9:00 a 9:30): quita el horario y agrega uno con la nueva hora.
   Las fechas ya creadas del anterior siguen existiendo: desactívalas si no tienen reservas, u ocúltalas y avisa.
 - **La puerta no necesita ajustes**: el escáner de la sede acepta solo los horarios de su plantilla guardada.
 - Si dos personas editan la misma sede a la vez, a la segunda le sale «Otra persona guardó la plantilla…»:
@@ -265,11 +268,14 @@ Notas:
 | «La puerta no puede abrir después de la hora de inicio» | La apertura debe ser a la hora de inicio o antes (hasta 3 h antes) |
 | Agregué un horario a la plantilla y no sale en la app | Guardar la plantilla no crea fechas: elige el rango y pulsa **Aplicar plantilla** (§4.10, paso 6) |
 | Quité un horario de la plantilla y sus fechas siguen saliendo | Quitar solo deja de crear fechas nuevas. Las que ya existen se ocultan o desactivan (§4.6, §4.7) |
-| La fila dice «En Rock este horario tiene varios días…» | Es un aviso, no un error: la plantilla solo crea el día que muestra la fila |
-| La fila dice «Este horario no tiene día en Rock…» | Ese horario no es semanal y no se puede generar: quítalo en «Editar plantilla» y agrega uno semanal |
+| Al editar, la fila dice «En Rock este horario también tiene otros días…» o «…ya no es de domingo…» | Es una nota, no un error: aquí solo se usa el día que dice la nota |
+| La fila dice «Este horario no tiene día en Rock: quítalo de la plantilla» | Ese horario no es semanal y no deja guardar: quítalo y agrega uno con su día y hora |
 | «El día de … cambió» o «Otra persona guardó la plantilla…» al guardar | Pulsa **Cancelar** (carga la versión actual) y repite el cambio |
-| El horario que busco no sale en «Elegir uno que ya existe» | Solo salen horarios **activos**, **semanales** y de la categoría «Service Times». Usa «Crear horario nuevo» |
-| Cambié la capacidad en la plantilla y al volver a entrar está la anterior | Fuera de «Editar plantilla» la capacidad vale solo para esa aplicación. Para dejarla fija: Editar plantilla → Guardar plantilla |
+| «Pon cuántos lugares tiene cada horario (mínimo 1)…» | Alguna fila tiene la capacidad vacía o en 0. Escríbela, o quita el horario si no se va a ofrecer |
+| «Guardar plantilla» está apagado y dice «Sin cambios» | No cambiaste horarios ni capacidades: no hay nada que guardar |
+| Agregué un día y hora y la pantalla usó un horario con otro nombre | Rock ya tenía un horario activo de ese día y hora y se usa ese (lo dice antes de agregar). Con varios iguales se toma el más antiguo |
+| Cambié la capacidad en la plantilla y al volver a entrar está la anterior | Fuera de «Editar plantilla» la capacidad vale solo para ese «Aplicar plantilla» (lo dice la nota bajo la fila). Para dejarla fija: Editar plantilla → Guardar plantilla |
+| ¿Dónde se oculta un horario de la app? | Con «Visible en la app» en la fila de la plantilla (fuera de la edición); se aplica al instante. Al editar la plantilla no hay casilla de visibilidad |
 | ¿Dónde se guarda la plantilla? (TI) | En Rock, System Setting `com.vidareal.QREVENT.SundayServiceTemplate` (un JSON con todas las sedes). No editarlo a mano |
 
 ---

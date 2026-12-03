@@ -1,6 +1,6 @@
 # QREVENT — Modulo de Check-in con QR (Backend)
 
-Última actualización: 2026-12-03 (plantilla de horarios guardada por sede, ver la última sección)
+Última actualización: 2026-12-03 (b) (plantilla de horarios guardada por sede y su pantalla más clara, ver las dos últimas secciones)
 
 ## Que es QREVENT
 
@@ -1169,3 +1169,50 @@ necesita un `Rock.Blocks.dll` con este cambio en `RockWeb\Bin`.
 **Despliegue.** `Rock.Blocks.dll` y `SundayServiceCapacityAdmin.obs.js` van **juntos** (la pantalla anterior espera
 `schedules` en la configuración inicial y la nueva llama a `GetTemplate`). Nada cambia para una sede hasta que alguien
 pulsa «Guardar plantilla».
+
+## 2026-12-03 (b) — Plantilla de horarios: pantalla más clara (textos, capacidad mínima 1, sin visibilidad en la plantilla)
+
+Contraparte de pantalla: `Rock.JavaScript.Obsidian.Blocks/src/QREVENT/CHANGES.md`, sección 2026-12-03 (b). Ajustes de
+claridad sobre el editor de la sección anterior. **No cambia cómo se generan los cupos, las reservas, la puerta ni el
+check-in**: `Generate`, `SetScheduleVisibility`, `ReservationScanner` y los SP quedan igual. Sin cambios de base de datos.
+
+**`SundayServiceCapacityAdmin.cs`.**
+- `BuildDayWarning`, textos nuevos (la pantalla los muestra como nota, solo al editar):
+  «En Rock este horario también tiene otros días; aquí solo se usa el {día}.», «En Rock este horario ya no es de {día};
+  aquí se sigue usando el {día}.» y «Este horario no tiene día en Rock: quítalo de la plantilla.». Además ahora
+  distingue el caso «varios días en Rock y ninguno es el de la plantilla»: antes decía «tiene varios días», ahora dice
+  «ya no es de {día}» (solo cambia el texto; el día que se usa es el mismo).
+- `ValidateTemplateItems`: la capacidad mínima al **guardar la plantilla** pasa de 0 a **1** («Pon cuántos lugares tiene
+  cada horario (mínimo 1). Para no ofrecer un horario, quítalo.»); el tope (100000) tiene su propio mensaje.
+  `SundayServiceTemplateStore.Parse` sigue aceptando 0 (un JSON ya guardado con 0 se lee igual) y `Generate` sigue
+  aceptando capacidad 0 o más, como antes.
+- **La plantilla ya no guarda visibilidad.** `SaveTemplateItemBag` y `TemplateRowBag` pierden `showInApp`; `SaveTemplate`
+  guarda cada ítem con `showInApp = true`. La visibilidad vuelve a manejarse solo con la casilla «Visible en la app»
+  del modo normal (`SetScheduleVisibility`, al instante), como antes del 2026-12-03. Un cliente que todavía mande
+  `showInApp` no rompe nada: el campo se ignora. `TemplateItem.showInApp` sigue en el JSON por compatibilidad, pero
+  nadie lo lee.
+- Mensajes sin términos técnicos: el aviso de `Generate` para un horario sin día ya no nombra «BYDAY» (ahora: «no tiene
+  día en Rock; se omitió.»); el rechazo de un horario que ya no se puede agregar ya no nombra «Service Times» y dice
+  qué hacer («Pulsa «Cancelar» y vuelve a abrir la plantilla.»). El de la categoría faltante agrega «Avisa a TI.».
+- La lógica de `SaveTemplate` para reutilizar o crear un horario (día + hora) **no cambió**: la pantalla ahora manda el
+  `scheduleId` del horario que ya existe o, si no hay, pide uno nuevo por ese mismo camino.
+
+**`SundayServiceTemplateStore.cs`.** Solo el comentario de `TemplateItem.showInApp` (sin uso; se conserva por el JSON).
+
+**Pruebas.** `SundayServiceTemplateTests.cs`: textos de `BuildDayWarning` (y el caso «varios días sin el de la
+plantilla»), capacidad 0 y -1 rechazadas con el mensaje nuevo, tope con su mensaje, `SaveTemplateItemBag` sin
+`showInApp`. 107 pruebas en el proyecto: 107/107 correctas desde el repo contra el `Rock.Blocks.dll` nuevo de
+`RockWeb\Bin` (`SpecialServiceCategoryGuid_EsElDelScriptDeReservas` se omite sola si el DLL de pruebas corre fuera del
+repo, porque no encuentra el `.sql`).
+
+**Prueba en el sitio local (2026-12-03, Claude, BD `Rock19Test`, sede 2).** Sin línea «día · hora» repetida; la nota de
+capacidad aparece al cambiarla en el modo normal y se va al regresarla; «Editar plantilla» parte de la capacidad de la
+plantilla (900) aunque en pantalla se haya tecleado otra; sin casillas de visibilidad al editar; «Guardar plantilla»
+apagado con «Sin cambios»; «Agregar» con domingo 9:00 (ya en la plantilla: error y botón apagado), 16:00 («Se usará el
+horario «Domingo 16:00 h»») y 9:30 («Se creará…»); la fila nueva entra con 900; capacidad 0 apaga «Guardar» con el
+mensaje nuevo; «Cancelar» con cambios pide confirmación y «Cancelar» del diálogo sigue editando; guardado real con
+16:00 a 500 → «Plantilla guardada.». Por la API: `SaveTemplate` con capacidad 0 → 400 con el mensaje nuevo; con
+`showInApp:false` en todos → 200 y el JSON guardado queda con `showInApp:true`; el mismo sello otra vez → 409. La
+plantilla de la sede 2 quedó como estaba (6 horarios, 900).
+
+**Despliegue.** `Rock.Blocks.dll` y `SundayServiceCapacityAdmin.obs.js` juntos, como la sección anterior.
