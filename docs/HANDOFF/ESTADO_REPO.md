@@ -43,24 +43,22 @@
 > (`664449eae8`, nunca subido) se quitó de ella el 2026-12-03 (`git branch -f` al estado de `origin`, `464d447ba4`):
 > el mismo commit sigue en la rama de la actualización (merge `4360a1ff90`).
 >
-> **2026-12-02 (cierre del día) — dónde quedamos. COMMITS LOCALES SIN PUSH** (Fredy: «no lo mandes, seguimos mañana»):
+> **2026-12-03 (cierre del día) — dónde quedamos.** Todo subido con el OK de Fredy: `origin/Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`
+> = `433db802e0` (la rama de producción no se subió ni se cambió: `464d447ba4`). Desarrollo de reservas **terminado y
+> probado en local** (`upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`): servicio normal + una reserva por cada fecha especial
+> con «Aparece en la app desde» (`664449eae8`); plantilla de horarios editable y guardada por sede (`4f18aef2a1`,
+> `4c726ee552`); pantalla 862 sin partes montadas (`ce0192bc2e`); job nocturno que crea solo los cupos que faltan de
+> las próximas 8 semanas (`433db802e0`). Plan, emergencia y pruebas de la 19.9.0: `3486f53baf`.
 >
-> | Rama | Commits locales sin push | Contenido |
-> |---|---|---|
-> | `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0` | `664449eae8` (vía `4360a1ff90`), `7e731e1d46`, `1395991be7` y los siguientes | Reservas: servicio normal + una por cada fecha especial; «Aparece en la app desde»; script `Dev Tools/Sql/QREVENT_SundayService_ReservasEspeciales.sql` (ver `Rock.Blocks/QREVENT/CHANGES.md`, 2026-12-02); lecciones 26–46; este estado |
+> Lo que falta de reservas va con la ventana de la 19.9.0 (`upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md`):
+> 1. En la ventana: script `Dev Tools/Sql/QREVENT_SundayService_ReservasEspeciales.sql` (fuera de horario de reservas,
+>    con respaldo antes) y kit (DLLs + bundles juntos).
+> 2. Después (F1, F3, F3b): «Aparece en la app desde» a los servicios de Navidad; guardar la plantilla de cada sede que
+>    usa reservas (en Punto Ilumina quitar «Mega Sport Camp» y revisar «Domingo 7:00 h», que en la copia repetía los 7
+>    días; el preflight bloque 13 lo detecta); crear el job **inactivo**, «Run Now», revisar y activarlo.
 >
-> Pruebas locales de la 19.9.0 hechas (`upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`). La BD local `Rock19Test` ya tiene
-> el script de reservas especiales. Para retomar, en orden:
-> 1. Con el OK de Fredy: `git push origin Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0` (la rama de producción no
->    se sube ni se cambia).
-> 2. Las reservas especiales van con la 19.9.0, desde la rama de la actualización (la de producción no se toca).
->    Orden: respaldo de la BD → SQL fuera de horario de reservas → kit (DLLs + bundles juntos). Después, Fredy pone
->    «Aparece en la app desde» a los 4 servicios de Navidad. Plan y rollback: `upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md`.
-> 3. Revisar en prod el Schedule 3 «Domingo 7:00 h» (en la copia local repite todos los días; `GUIA_PROXIMO_UPGRADE.md` §6).
-> 4. Upgrade 19.9.0: revisar si salió la 19.10, fase A en prod, kit y ventana.
-> 5. Segunda etapa de reservas (decidida por Fredy el 2026-12-02): horarios de cada semana automáticos, siempre 8
->    semanas adelante, con la plantilla guardada y una pantalla más clara (análisis en la sesión del 2-dic: hoy solo
->    se crean con «Aplicar plantilla», la plantilla no se guarda y en junio hubo 4 fines de semana sin horarios en la copia).
+> Siguiente: procedimientos de la 19.9.0: revisar si salió la 19.10, fase A en prod (diagnóstico, revisión, preflight,
+> llaves REST, ensayo de respaldo), go/no-go, kit con `New-KitUpgrade.ps1` y ventana antes del 2026-12-18.
 >
 > | Ref | Commit | Qué es |
 > |---|---|---|
