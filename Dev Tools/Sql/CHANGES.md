@@ -269,3 +269,65 @@ corridas) y con `Dev Tools/Upgrade/Invoke-SqlDesdeWeb.ps1` (0 errores). Detalle 
 **Ojo (2026-12-02):** `QREVENT_SundayService_PersonAlias_Step1.sql`, `_Hardening.sql` y `_StoredProcedures_DB.sql` también
 crean `sp_SundayServiceReservationConfirm`. Si se corre alguno después de `QREVENT_SundayService_ReservasEspeciales.sql`,
 vuelve el SP viejo (una sola reserva activa, `SpecialDate` NULL): correr de nuevo `ReservasEspeciales.sql` enseguida.
+`Dev Tools/Upgrade/19.9.0_humo_bd.sql` (solo lectura) dice cuál de los dos SPs está instalado.
+
+## Tests/QREVENT_ReservasEspeciales_Pruebas.sql (2026-12-03)
+
+> **Solo para la BD de desarrollo.** Se niega a correr si `SERVERPROPERTY('MachineName') <> HOST_NAME()` (igual que
+> `Aislar_BD_Dev.sql`) o si falta el script de reservas especiales.
+
+Prueba de integración de `QREVENT_SundayService_ReservasEspeciales.sql`: llama a los SPs reales
+(`sp_SundayServiceHoldUpsert`, `sp_SundayServiceReservationConfirm`, `sp_SundayServiceReservationCancel`) con datos
+propios y dice PASA o FALLA por verificación, con el total al final.
+
+```
+sqlcmd -S . -d Rock19Test -E -I -f 65001 -i "Dev Tools\Sql\Tests\QREVENT_ReservasEspeciales_Pruebas.sql"
+```
+
+`-I` es obligatorio (índices filtrados). Con `-b`, el código de salida es 1 si algo falla. Tarda unos 2 segundos y se
+puede repetir.
+
+**Qué cubre (43 verificaciones):** normal nueva; especial nueva conserva la normal; otra hora del mismo día especial
+reemplaza solo la especial; otra fecha especial convive; segunda normal reemplaza la normal y no las especiales; el
+índice rechaza dos activas del mismo grupo insertadas a mano y acepta otra fecha; `@ForceReplaceExisting = 0` con el
+grupo ocupado y con el grupo libre; hold vencido y token inexistente; sin cupo; cancelar una no afecta las otras;
+persona fusionada (una normal activa en cada alias: la siguiente cancela las dos); el mismo cupo otra vez; reserva con
+ingreso (Status 3) no se reemplaza y sigue contando; identidad por `@PersonId` (legado); `ReservedCount` / `HoldCount`
+guardados contra las tablas después de cada grupo de casos; llenado de `SpecialDate` en reservas anteriores al script;
+y las expresiones SQL que arma el C# (`OfferedInAppSqlCondition`, `IsSpecialSqlExpression`) evaluadas contra cupos de
+prueba con un «hoy» simulado.
+
+**Datos de prueba** (marcas fijas, para poder limpiar también lo que deje una corrida cortada): una persona
+`ZZ_PRUEBA_QREVENT` inactiva con dos alias, cuatro horarios `ZZ_PRUEBA_QREVENT …` inactivos (tres en la categoría de
+servicios especiales) y cinco cupos en la sede inexistente `990001`, en junio de 2027. Ninguna pantalla los lista. Se
+borran al final (el lote de limpieza corre aunque un caso falle) y al empezar. La prueba verifica que no quede ninguna
+fila y que una huella (`CHECKSUM_AGG`) de reservas, cupos y holds sea igual a la del inicio; lo único que queda es el
+avance de los contadores `IDENTITY`.
+
+**Por qué no usa una transacción con `ROLLBACK`:** los SPs abren y confirman la suya, y sus rechazos (`-1`, `-2`, `-3`;
+cancelar `0` / `-2`) hacen `ROLLBACK TRANSACTION`, que desharía también una transacción de afuera. Por lo mismo, los
+códigos de resultado solo se pueden capturar (`INSERT … EXEC`) en los caminos que terminan en `COMMIT`; en los rechazos
+el SP se llama con `EXEC` directo, el `ResultCode` queda a la vista en la salida y el caso se decide por el estado de
+las tablas.
+
+**Si se edita la prueba:** un error de sintaxis en un lote, corrido con `-b`, corta antes de la limpieza; la corrida
+siguiente borra los restos («AVISO Se borraron N filas…»). El caso 16 copia el texto SQL que fijan las pruebas
+unitarias de `Rock.Tests.VidaReal` (`SundayServiceCapacityAdminTests`): si aquel cambia, cambiar los dos.
+
+Corrida del 2026-12-03 en `Rock19Test`: **43 PASA, 0 FALLA**; comprobado aparte que la BD quedó idéntica a la línea
+base tomada antes. El arnés se probó con dos copias alteradas (una expectativa cambiada y un error inyectado a media
+prueba): las dos dieron FALLA, código de salida 1 y limpieza completa.
+
+Pruebas relacionadas: unitarias en `Rock.Tests.VidaReal/` (lógica pura del C#, sin BD) y de humo en
+`Dev Tools/Upgrade/19.9.0_humo.ps1` + `19.9.0_humo_bd.sql` (después de desplegar; solo lectura). Tabla con las cuatro en
+`Dev Tools/Upgrade/README.md`.
+
+## QREVENT_SundayService_ReservasEspeciales_REVERSA.sql (2026-12-03)
+
+Reversa **parcial** de `QREVENT_SundayService_ReservasEspeciales.sql`, sin restaurar la BD y sin tocar datos: vuelve a
+instalar `sp_SundayServiceReservationConfirm` con el texto exacto de `PersonAlias_Step1.sql` (líneas 403–665, copiado
+con un script y comparado con `diff`). Deja columnas e índice nuevo (con `SpecialDate` NULL en las reservas nuevas el
+índice exige lo mismo que el viejo). Tras correrlo se recicla el app pool: el DLL (`SchemaCheck`, que desde el
+2026-12-03 exige `@SpecialDate` en el SP además de las columnas) vuelve solo a una reserva por persona. Idempotente.
+Ensayado el 2026-12-03 sobre una BD restaurada aparte con la estructura de prod (luego borrada): aplicar → pruebas
+43/43 → reversa (modo especial = 0, reservas activas sin cambio) → reversa otra vez → reaplicar → pruebas 43/43.

@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Pruebas unitarias (MSTest) de la lógica pura de los bloques propios de Vida Real que viven en
+    Rock.Blocks.dll. Proyecto propio, FUERA de Rock.sln, con el mismo patrón que los plugins: toma
+    Rock.Blocks.dll y Rock.dll de RockWeb\Bin (el build del repo). Así prueba los binarios que se
+    despliegan, compila en segundos y no modifica Rock.Tests (upstream), que no referencia Rock.Blocks.
+
+    Antes: compilar el core (Dev Tools\Build\build-all.ps1) para que RockWeb\Bin esté al día.
+
+    Compilar y correr (PowerShell, desde la raíz del repo; no copia nada a RockWeb\Bin):
+      & $msbuild Rock.Tests.VidaReal\Rock.Tests.VidaReal.csproj -restore -v:m -nologo
+      & $vstest Rock.Tests.VidaReal\bin\Debug\net472\Rock.Tests.VidaReal.dll
+    $msbuild = MSBuild de Visual Studio (ver build-all.ps1); $vstest = vstest.console.exe de
+    Visual Studio (Common7\IDE\CommonExtensions\Microsoft\TestWindow). No tocan base de datos ni red.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Rock.Tests.VidaReal</RootNamespace>
+    <AssemblyName>Rock.Tests.VidaReal</AssemblyName>
+    <!-- RockWeb\Bin trae varias versiones de dependencias que el sitio resuelve con los bindingRedirect de su
+         web.config; aquí solo se cargan Rock.Blocks, Rock y EntityFramework, así que el aviso es ruido. -->
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+  </PropertyGroup>
+
+  <!-- Mismas versiones que Rock.Tests. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="MSTest" Version="4.0.2" />
+  </ItemGroup>
+
+  <!-- Se copian al bin de las pruebas junto con sus dependencias (unos 230 MB en bin\, que git ignora;
+       no se escribe nada en RockWeb\Bin). -->
+  <ItemGroup>
+    <Reference Include="Rock.Blocks">
+      <HintPath>..\RockWeb\Bin\Rock.Blocks.dll</HintPath>
+    </Reference>
+    <Reference Include="Rock">
+      <HintPath>..\RockWeb\Bin\Rock.dll</HintPath>
+    </Reference>
+    <Reference Include="EntityFramework">
+      <HintPath>..\RockWeb\Bin\EntityFramework.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+</Project>

@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Arma el kit del upgrade a Rock 19.8.1 (UPGRADE_19.8.1.md §7.1 paso 7) desde RockWeb ya compilado.
+    Arma el kit de una actualización de Rock (19.8.1: UPGRADE_19.8.1.md §7.1 paso 7; 19.9.0: PLAN_ACTUALIZACION_19.9.0.md, con -Base Produccion_RockRMS_VidaReal_v19.8.1) desde RockWeb ya compilado.
 
 .DESCRIPTION
     Requisitos ANTES de correrlo (si no, el kit no sale de un solo build):
@@ -55,7 +55,14 @@ function New-Herramientas([string]$kit) {
                    'Dev Tools\Upgrade\19.8.1_preflight_bd_prod.sql', 'Dev Tools\Upgrade\19.8.1_respaldo_bd.sql',
                    'Dev Tools\Upgrade\19.8.1_reversa_restaurar_bd.sql', 'Dev Tools\Upgrade\19.8.1_linea_base.sql',
                    'Dev Tools\Upgrade\19.8.1_job_reemplazo_bloques_huerfanos.sql', 'Dev Tools\Sql\QREVENT_SundayService_SlotSettings.sql',
-                   'docs\HANDOFF\upgrade-19.8.1\CHECKLIST_PRODUCCION_19.8.1.md', 'docs\HANDOFF\upgrade-19.8.1\GUIA_FALLAS_PAGOS_19.8.1.md') {
+                   'docs\HANDOFF\upgrade-19.8.1\CHECKLIST_PRODUCCION_19.8.1.md', 'docs\HANDOFF\upgrade-19.8.1\GUIA_FALLAS_PAGOS_19.8.1.md',
+                   # 19.8.1 -> 19.9.0 (2026-12-03): PLAN_ACTUALIZACION_19.9.0.md
+                   'Dev Tools\Upgrade\19.9.0_preflight_bd_prod.sql', 'Dev Tools\Upgrade\19.9.0_revision_prod.sql',
+                   'Dev Tools\Upgrade\19.9.0_llaves_rest.sql', 'Dev Tools\Upgrade\19.9.0_respaldo_bd.sql',
+                   'Dev Tools\Upgrade\19.9.0_reversa_restaurar_bd.sql', 'Dev Tools\Upgrade\19.9.0_humo.ps1',
+                   'Dev Tools\Upgrade\19.9.0_humo_bd.sql', 'Dev Tools\Sql\QREVENT_SundayService_ReservasEspeciales.sql',
+                   'Dev Tools\Sql\QREVENT_SundayService_ReservasEspeciales_REVERSA.sql',
+                   'docs\HANDOFF\upgrade-19.9.0\PLAN_ACTUALIZACION_19.9.0.md', 'docs\HANDOFF\upgrade-19.9.0\PRUEBAS_LOCALES_19.9.0.md') {
         Copy-Item -LiteralPath (Join-Path $repo $f) -Destination $h
     }
     # Plantillas de web.config tal como están en git (bytes exactos): la de la 19 (HEAD) y la de la 18.1 ($Base).

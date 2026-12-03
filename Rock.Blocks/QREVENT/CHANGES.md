@@ -1081,3 +1081,17 @@ reservas por las acciones del bloque: especial nueva `1`, normal nueva `1`, mism
 
 - **Despliegue** (con aprobación): 1) el SQL (fuera de horario de reservas), 2) `Rock.Blocks.dll` + los dos bundles
   (`SundayServiceCapacityAdmin.obs.js`, `SundayServiceRegistration.obs.js`) juntos.
+
+## 2026-12-03 — Pruebas automáticas y reversa parcial de las reservas especiales
+
+- `SpecialReservationsSchema` (`SchemaCheck`) exige además que `sp_SundayServiceReservationConfirm` sea el nuevo
+  (`@SpecialDate` en su definición). Con las columnas pero el SP viejo (alguien volvió a correr Step1, Hardening o
+  StoredProcedures_DB, o se aplicó la reversa parcial) el DLL vuelve solo a una reserva por persona en vez de ofrecer
+  «Reservar otro servicio» con un SP que cancelaría la del domingo. Hallazgo del agente de pruebas. `SchemaCheck` acepta
+  una condición extra.
+- `TryParseVisibleFrom`: solo espacios = vacío («como siempre»).
+- Pruebas: integración SQL `Dev Tools/Sql/Tests/QREVENT_ReservasEspeciales_Pruebas.sql` (43/43), unitarias
+  `Rock.Tests.VidaReal` (47/47 sobre el DLL anterior; repetir tras el próximo build, que incluye estos dos cambios) y
+  humo `Dev Tools/Upgrade/19.9.0_humo*.`.
+- Reversa parcial sin pérdida de datos: `Dev Tools/Sql/QREVENT_SundayService_ReservasEspeciales_REVERSA.sql` (ensayada).
+  Plan completo: `docs/HANDOFF/upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md`.

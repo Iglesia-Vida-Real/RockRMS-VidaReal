@@ -44,7 +44,7 @@ si salió la 19.10.
 | Páginas propias | 860, 862, 863, 847, 962 (Dar), 993 (Wallet), 1038/1040/1041 (QR) | ✅ cargan sin errores |
 | Llaves REST | `Dev Tools/Upgrade/19.9.0_llaves_rest.sql` (la 19.9 rechaza llaves de logins sin confirmar, bloqueados o REST users inactivos) | ✅ 4 llaves, 0 afectadas (copia del 19-nov) |
 | Wallet (API PassKit propia) | `POST /api/vidareal/wallet/v1/log` | ✅ 200; el flujo completo con iPhone solo en prod (certificado cifrado) |
-| Hotfixes 341/344/346/347 | Uso de `{[ chart ]}` en contenido / regla «All Users» de la API de Tags | ✅ 0 usos / 0 reglas: no nos afectan |
+| Hotfixes 341/344/346/347 | Uso de `{[ chart ]}` en contenido / regla «All Users» de la API de Tags | ✅ 0 usos de `{[ chart ]}`. **Corrección 2026-12-03:** el «0 reglas» se midió en `Rock19Test` **después** de que la 19.9.0 ya había corrido (el hotfix 341 las había borrado). En la copia de prod del 5-nov hay **3**: en prod el 341 borrará esas 3 reglas de permiso sembradas por Rock (corrección de seguridad de Spark; nada del código propio usa esa API). El preflight 19.9.0 (bloque 12b) las cuenta en prod antes de la ventana |
 
 ## Pendiente para la fase A y la ventana
 

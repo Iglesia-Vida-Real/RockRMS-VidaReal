@@ -1,0 +1,179 @@
+# Plan de actualización de producción: Rock 19.8.1 → 19.9.0 + reservas especiales
+
+**Responsable y aprobador:** Fredy Ramirez. **Estado:** BORRADOR para aprobar (2026-12-03). Nada de esto se ha hecho en
+producción.
+
+**Rama:** `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`. **La rama `Produccion_RockRMS_VidaReal_v19.8.1` NO se toca**
+(decisión de Fredy, 2026-12-03): es exactamente lo que corre en prod y el respaldo para volver atrás. Se une con la rama
+de la actualización solo después de una ventana exitosa y con su aprobación (paso F4).
+
+**Forma de trabajo (igual que el 27-nov):** Fredy ejecuta en los servidores; Claude prepara, revisa cada salida y dice si se
+sigue. Nunca se pasan contraseñas, llaves ni `web.config`. Las salidas con nombres o rutas de servidores no van al repo.
+
+Base probada: la checklist de la 19.8.1 (`../upgrade-19.8.1/CHECKLIST_PRODUCCION_19.8.1.md`), que funcionó, y sus
+lecciones (`../GUIA_PROXIMO_UPGRADE.md` §4).
+
+---
+
+## 1. Qué cambia en producción
+
+| Pieza | Qué hace | Riesgo |
+|---|---|---|
+| **Rock 19.9.0** | 115 correcciones de seguridad. **0 migraciones del core**; 11 hotfixes del plugin «Rock» (296 → 307 filas) que corren solos al arrancar. No borra archivos de `RockWeb` respecto de la 19.8.1. No trae paquetes NuGet nuevos | Bajo (ver pruebas locales) |
+| `web.config` | **No cambia**: la plantilla de la 19.9.0 es idéntica a la de la 19.8.1. Se queda el de prod | Ninguno |
+| **Reservas especiales** (commit `664449eae8`) | Reserva normal + una por cada fecha especial; «Aparece en la app desde» | Medio: toca la BD (abajo) |
+| `TestCybersource.ascx` | Bloque de prueba de pagos (páginas 850/851) que no compila desde la 19: se **mueve** a la carpeta de respaldo, no se borra | Bajo |
+
+### Qué cambia en la BD de producción (nada de datos de personas se borra)
+
+| Cambio | Origen | Detalle |
+|---|---|---|
+| 2 columnas nuevas (`SundayServiceSlot.AppVisibleFromDate`, `SundayServiceReservation.SpecialDate`) | Script de reservas | NULL en todo lo existente; no reescribe la tabla |
+| `SpecialDate` en las reservas de servicios especiales que ya existan | Script de reservas | Solo pone la fecha; no cambia ni borra reservas |
+| Índice único de reservas activas: `(PersonAliasId)` → `(PersonAliasId, SpecialDate)` | Script de reservas | Es un **índice**, no datos. Se crea el nuevo antes de quitar el viejo |
+| `sp_SundayServiceReservationConfirm` | Script de reservas | Reemplaza solo dentro del mismo grupo; el resto idéntico al actual |
+| 11 hotfixes de Rock | Rock 19.9.0 | Corrigen permisos y plantillas Lava de Rock. **El único que borra filas es el 341:** quita hasta 3 reglas de permiso «All Users» que Rock sembró en la API de etiquetas (corrección de seguridad de Spark; nada propio usa esa API). El preflight las cuenta antes |
+
+Todo queda en el respaldo completo del paso C3.
+
+---
+
+## 2. Medios de emergencia (todos probados en local el 2026-12-03)
+
+| Nivel | Cuándo | Qué se hace | Pérdida de datos | Tiempo | Probado |
+|---|---|---|---|---|---|
+| **E1 — Reversa parcial de reservas** | Solo fallan las reservas nuevas | `QREVENT_SundayService_ReservasEspeciales_REVERSA.sql` (vuelve el SP anterior) + reciclar el app pool. El DLL detecta el SP viejo y vuelve solo a «una reserva por persona» | **Ninguna** | 5 min | Sí: aplicar → 43/43 pruebas → reversa → reaplicar → 43/43, sobre una copia de prod |
+| **E2 — Volver a la 19.8.1 (archivos + BD)** | Falla la 19.9.0 (check-in, pagos, inicio de sesión) y no se arregla en 30 min | Restaurar `RockWeb` del respaldo C4 **y** la BD del respaldo C3 (`19.9.0_reversa_restaurar_bd.sql`). Siempre juntos | Lo guardado desde C9 | 30–45 min | Sí: respaldo (35 s) y restauración (15 s) de una BD de 7 GB; el estado quedó idéntico |
+| Kit anterior de respaldo | — | La rama `Produccion_RockRMS_VidaReal_v19.8.1` + tag `vidareal-prod-20261127` = código de prod actual | — | — | — |
+
+> **Por qué E2 restaura también la BD:** la 19.9.0 aplica hotfixes a la BD y no se ha probado la 19.8.1 corriendo sobre
+> una BD con esos hotfixes. Mientras no se pruebe en local (pendiente P5), la vuelta atrás es siempre archivos + BD.
+
+---
+
+## 3. Fase P — Pruebas en local (antes de todo)
+
+| # | Prueba | Estado |
+|---|---|---|
+| P1 | Pruebas locales de la 19.9.0 (boletería, inscripción, check-in iPad + etiquetas, Check-in Manager, reservas, páginas propias, llaves REST, Wallet) | Hecho 2026-12-02 (`PRUEBAS_LOCALES_19.9.0.md`) |
+| P2 | Reservas especiales: integración SQL `Dev Tools/Sql/Tests/QREVENT_ReservasEspeciales_Pruebas.sql` | **43/43** |
+| P3 | Unitarias `Rock.Tests.VidaReal` (MSTest, fuera de `Rock.sln`) | **47/47** (repetir tras el último build) |
+| P4 | Humo HTTP `19.9.0_humo.ps1` y de BD `19.9.0_humo_bd.sql` | 14/14 y 12 OK |
+| P5 | Ensayos de emergencia: respaldo, restauración, reversa parcial | Hecho 2026-12-03 |
+| P6 | **Pruebas manuales de Fredy con iPad e impresora real** contra el sitio local por la red (`http://<IP de la PC>:6229/checkin`; GUIA_PROXIMO_UPGRADE lección 50) | En curso |
+| P7 | Revisión de código independiente (segundo agente) | Hecha 2026-12-02; repetir sobre el diff final |
+
+---
+
+## 4. Fase A — Revisar producción (solo lectura, con el sitio arriba; días antes)
+
+Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco temporal `D:`). Copiar desde
+`\\tsclient\C\...` la carpeta `herramientas\` del kit.
+
+- [ ] **A1. Diagnóstico del servidor:** `Get-DiagnosticoServidor.ps1 -ConInventario`. Claude compara contra el del 24/27-nov:
+      DLLs del fork, plugins, hashes de llaves, espacio en disco, archivos de `App_Code`.
+- [ ] **A2. Cómo se ha portado prod desde la 19.8.1:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_revision_prod.sql`
+      (errores, jobs, check-ins, reservas, pagos y comunicaciones antes y después del 27-nov). Es la **línea base** para
+      comparar después de la 19.9.0.
+- [ ] **A3. Preflight:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_preflight_bd_prod.sql`. Todos los bloques en OK
+      (el 12b dice cuántas reglas borrará el hotfix 341: anotarlo).
+- [ ] **A4. Llaves REST:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_llaves_rest.sql` (las que la 19.9 dejaría de aceptar).
+- [ ] **A5. Ensayo del respaldo:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_respaldo_bd.sql` con el sitio arriba
+      (COPY_ONLY: no afecta los respaldos automáticos). Debe decir «OK: respaldo de esta corrida, con checksum». Da el
+      tiempo real y confirma espacio y permisos.
+- [ ] **A6. Claude revisa A1–A5 y da el ir / no ir** por escrito.
+
+### Criterios de ir / no ir (todos)
+
+| # | Criterio |
+|---|---|
+| 1 | Preflight en OK (bloques 6, 7, 8, 9, 12) |
+| 2 | Revisión de prod sin errores nuevos sin explicar desde el 27-nov |
+| 3 | El ensayo del respaldo dio OK y la cuenta puede respaldar **y restaurar** (bloque 12) |
+| 4 | Diagnóstico sin DLLs del fork distintas a las del kit del 27-nov (nadie desplegó algo aparte) |
+| 5 | P2–P6 en verde |
+| 6 | Fuera de horario: no sábado noche ni domingo; sin check-in ni venta grande en curso. **Antes del 18-dic** (la Navidad abre reservas) |
+| 7 | Fredy disponible ~2 h seguidas con acceso al servidor web |
+
+---
+
+## 5. Kit (en la PC, después del último commit)
+
+1. Repo limpio en la rama de la actualización; `"Dev Tools\Build\build-all.ps1" -FullObsidian` (+ `npm run build` en
+   `Rock.JavaScript.Obsidian.Reporting`); P3 y P4 otra vez contra ese build.
+2. `.\"Dev Tools\Upgrade\New-KitUpgrade.ps1" -Destino ..\kit_19.9.0_<fecha> -Base Produccion_RockRMS_VidaReal_v19.8.1`
+   (fuera del repo; deja `MANIFIESTO_SHA256.csv`, `LEEME.txt` y `herramientas\` con todo lo de este plan).
+3. Claude revisa la lista del kit: solo DLLs del fork y de plugins, bundles y archivos versionados cambiados; **sin**
+   `web.config`, connection strings, `Content`, `Cache` ni DLLs del Rock Shop.
+
+---
+
+## 6. Fase C — Ventana (≈ 1 h; anotar hora de inicio y fin de cada paso)
+
+PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwroot`, sitio `Default Web Site`, pool
+`DefaultAppPool`. Respaldo de archivos: `C:\deploy-backup\upgrade-19.9.0\`.
+
+- [ ] **R. Revisión final** (justo antes): diagnóstico rápido (sin inventario) y preflight otra vez; el kit íntegro contra
+      su manifiesto (`distintos: 0`).
+- [ ] **C1. Mantenimiento:** copiar `app_offline-template.htm` a `app_offline.htm`; comprobar desde la PC.
+- [ ] **C2. Detener** sitio y pool.
+- [ ] **C3. Respaldo de la BD:** `19.9.0_respaldo_bd.sql` → «OK … con checksum». **Sin ese OK no se sigue.** Anotar el
+      «Estado respaldado».
+- [ ] **C4. Respaldo completo de RockWeb:** `robocopy C:\inetpub\wwwroot C:\deploy-backup\upgrade-19.9.0\RockWeb /E /COPY:DAT`
+      (códigos 0–7 = bien).
+- [ ] **C5. Retirar `Blocks\QREVENT\TestCybersource.ascx(.cs)`**: mover a `C:\deploy-backup\upgrade-19.9.0\retirados\`.
+- [ ] **C6. Copiar el kit encima** (`robocopy` sin `/MIR` ni `/PURGE`) y verificar contra el manifiesto: `distintos: 0`.
+- [ ] **C7. `web.config` sin cambios:** `Get-DiagnosticoServidor.ps1 -SoloLlaves` debe dar los mismos 4 hashes del 27-nov.
+- [ ] **C8. Script de reservas especiales:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\QREVENT_SundayService_ReservasEspeciales.sql`
+      → verificación `1|1|1|0|1`. Si falla, el candado del script no instala el SP; anotar el error y decidir (sin él,
+      el DLL funciona con una reserva por persona, como hoy).
+- [ ] **C9. Línea base** con el sitio detenido: `19.8.1_linea_base.sql` (MaxTx, MaxExc, MaxOrden).
+- [ ] **C10. Arrancar:** quitar `app_offline.htm`, iniciar pool y sitio; abrir `http://localhost/` en el servidor. Los 11
+      hotfixes corren al arrancar: **esperar; no reiniciar** mientras cargan. Si en 30 min no levanta → **E2**.
+
+---
+
+## 7. Fase D — Verificación (30–45 min; con el sitio todavía en manos del equipo)
+
+- [ ] **D1. Humo:** `19.9.0_humo.ps1` (desde el servidor) y `19.9.0_humo_bd.sql` con `@Desde` = hora de C10.
+- [ ] **D2. Migraciones:** «Rock» 307 filas, última 353; core igual (774).
+- [ ] **D3. Check-in real:** iPad del Mostrador, familia de prueba, **etiqueta impresa** en la impresora real; Check-in
+      Manager abre. Recargar todos los kioscos.
+- [ ] **D4. Dar:** donación de Q1 (la teclea Fredy). Boleto con pago + FEL si hay evento de prueba.
+- [ ] **D5. Reservas:** reservar un domingo; crear o editar un especial con «Aparece en la app desde» y comprobar que
+      **las dos reservas conviven**; cancelar las de prueba.
+- [ ] **D6.** Wallet (un iPhone actualiza su pase), un correo y un WhatsApp de prueba, alguien de eventos abre la
+      administración de sus inscripciones (hotfix 352).
+- [ ] **D7.** `ExceptionLog` desde la línea base de C9: solo el ruido conocido. Comparar con la revisión A2.
+
+Si algo **crítico** (check-in, pagos, inicio de sesión) falla y no se arregla en 30 min → **E2**. Si solo fallan las
+reservas nuevas → **E1**.
+
+---
+
+## 8. Fase E — Volver atrás
+
+- [ ] **E1 — Solo reservas:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\QREVENT_SundayService_ReservasEspeciales_REVERSA.sql`
+      → `SpViejo = 1`; reciclar el pool (`Restart-WebAppPool DefaultAppPool`). La app vuelve a una reserva por persona y
+      a la ventana de 6 días. Sin pérdida de datos. Para reactivar: C8 otra vez + reciclar.
+- [ ] **E2 — Todo a la 19.8.1** (decidirlo **temprano**: lo guardado desde C10 se pierde):
+  1. `app_offline.htm` y detener sitio y pool.
+  2. BD: `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_reversa_restaurar_bd.sql -BaseMaster` → «OK … restaurada», con el
+     mismo «Estado respaldado» de C3 (núcleo 774, «Rock» 296, reservas especiales «no»).
+  3. Archivos: renombrar `C:\inetpub\wwwroot` a `wwwroot_19.9_fallido` y copiar el respaldo C4 a la ruta original.
+  4. Arrancar y comprobar check-in y Dar.
+  5. Anotar qué falló; no reintentar el mismo día.
+
+---
+
+## 9. Fase F — Después
+
+- [ ] F1. Fredy pone «Aparece en la app desde» a los 4 servicios de Navidad (Configuración Domingos → Servicios
+      especiales → Editar).
+- [ ] F2. Primera semana: `ExceptionLog` a diario y la revisión A2 otra vez al domingo siguiente para comparar.
+- [ ] F3. Revisar en prod el horario «Domingo 7:00 h» antes de aplicar la plantilla (en la copia local repite todos los días).
+- [ ] F4. Con aprobación de Fredy: unir la rama de la actualización a `Produccion_RockRMS_VidaReal_v19.8.1` (o crear la
+      rama de producción de la 19.9.0 con el nombre que él elija) y el tag `vidareal-prod-<fecha>`. Registrar en
+      `ESTADO_REPO.md`.
+- [ ] F5. Después de 2–4 semanas sin problemas: borrar el `.bak` y el respaldo de archivos de la 19.9.0 (y los de la
+      19.8.1 que siguen pendientes desde el 27-nov).

@@ -36,20 +36,26 @@
 > «Security Version Notice» de la 19 marca la 19.8.1 como vulnerable; la 19.9.0 trae 115 arreglos de seguridad, 0
 > migraciones del core y 11 hotfixes. Falta: pruebas en local, kit, fase A y ventana (ver `GUIA_PROXIMO_UPGRADE.md`).
 >
+> **2026-12-03 — REGLA: la rama de producción NO se toca** (Fredy Ramirez): `Produccion_RockRMS_VidaReal_v19.8.1` es lo
+> que corre en prod y el respaldo para hacer rollback. Todo lo nuevo va en la rama de la actualización en curso
+> (`Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`) y se une a la de producción solo después de desplegarlo con
+> éxito y con aprobación. Por eso el commit local de reservas que se había hecho en la rama de producción
+> (`664449eae8`, nunca subido) se quitó de ella el 2026-12-03 (`git branch -f` al estado de `origin`, `464d447ba4`):
+> el mismo commit sigue en la rama de la actualización (merge `4360a1ff90`).
+>
 > **2026-12-02 (cierre del día) — dónde quedamos. COMMITS LOCALES SIN PUSH** (Fredy: «no lo mandes, seguimos mañana»):
 >
 > | Rama | Commits locales sin push | Contenido |
 > |---|---|---|
-> | `Produccion_RockRMS_VidaReal_v19.8.1` | `664449eae8` | Reservas: servicio normal + una por cada fecha especial; «Aparece en la app desde»; script `Dev Tools/Sql/QREVENT_SundayService_ReservasEspeciales.sql` (ver `Rock.Blocks/QREVENT/CHANGES.md`, 2026-12-02) |
-> | `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0` | `4360a1ff90`, `7e731e1d46` y el de este bloque | Merge de lo anterior; lecciones 26–46 en `GUIA_PROXIMO_UPGRADE.md`; este estado |
+> | `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0` | `664449eae8` (vía `4360a1ff90`), `7e731e1d46`, `1395991be7` y los siguientes | Reservas: servicio normal + una por cada fecha especial; «Aparece en la app desde»; script `Dev Tools/Sql/QREVENT_SundayService_ReservasEspeciales.sql` (ver `Rock.Blocks/QREVENT/CHANGES.md`, 2026-12-02); lecciones 26–46; este estado |
 >
 > Pruebas locales de la 19.9.0 hechas (`upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`). La BD local `Rock19Test` ya tiene
 > el script de reservas especiales. Para retomar, en orden:
-> 1. Con el OK de Fredy: `git push origin Produccion_RockRMS_VidaReal_v19.8.1` y
->    `git push origin Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`.
-> 2. Decidir si las reservas especiales se despliegan solas (desde la rama de prod, 19.8.1) o en la ventana de la
->    19.9.0. Orden: SQL fuera de horario de reservas → `Rock.Blocks.dll` + bundles `SundayServiceCapacityAdmin` y
->    `SundayServiceRegistration` juntos. Después, Fredy pone «Aparece en la app desde» a los 4 servicios de Navidad.
+> 1. Con el OK de Fredy: `git push origin Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0` (la rama de producción no
+>    se sube ni se cambia).
+> 2. Las reservas especiales van con la 19.9.0, desde la rama de la actualización (la de producción no se toca).
+>    Orden: respaldo de la BD → SQL fuera de horario de reservas → kit (DLLs + bundles juntos). Después, Fredy pone
+>    «Aparece en la app desde» a los 4 servicios de Navidad. Plan y rollback: `upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md`.
 > 3. Revisar en prod el Schedule 3 «Domingo 7:00 h» (en la copia local repite todos los días; `GUIA_PROXIMO_UPGRADE.md` §6).
 > 4. Upgrade 19.9.0: revisar si salió la 19.10, fase A en prod, kit y ventana.
 > 5. Segunda etapa de reservas (decidida por Fredy el 2026-12-02): horarios de cada semana automáticos, siempre 8

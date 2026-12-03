@@ -9,14 +9,17 @@ menores sí procede); cero secretos en el repo.
 
 - **Rock RMS 19.8.1** desde el 2026-11-27, antes 18.1 (ASP.NET WebForms + bloques Obsidian Vue 3, .NET Framework 4.7.2, SQL Server)
   con módulos propios. La carpeta se llama `Rock15.5` por historia.
-- **Desde el 2026-11-27 producción corre Rock 19.8.1** (ver `docs/HANDOFF/UPGRADE_19.8.1.md`). **Rama de trabajo y
-  de producción: `Produccion_RockRMS_VidaReal_v19.8.1`** (decisión de Fredy Ramirez, 2026-11-30: todo lo propio va en esta
-  rama). Tag del estado de prod: `vidareal-prod-20261127`. `hotfix-18.1` es la historia de la 18.1: no trabajar ni
+- **Desde el 2026-11-27 producción corre Rock 19.8.1** (ver `docs/HANDOFF/UPGRADE_19.8.1.md`). **Rama de producción:
+  `Produccion_RockRMS_VidaReal_v19.8.1` = lo que corre en prod, y es el respaldo para hacer rollback: NO SE TOCA**
+  (decisión de Fredy Ramirez, 2026-12-03; reemplaza la del 2026-11-30 de trabajar en ella). Todo trabajo nuevo va en la
+  rama de la actualización en curso y se une a la de producción solo después de desplegarlo con éxito y con aprobación.
+  Tag del estado de prod: `vidareal-prod-20261127`. `hotfix-18.1` es la historia de la 18.1: no trabajar ni
   desplegar desde ella. `Produccion_RockRMS_VidaReal_v19.8.1` es la rama por defecto en GitHub desde el 2026-11-30.
   `develop` es un espejo viejo de upstream: no usarla. Las demás ramas del remoto vienen del fork
   de Rock: no tocarlas. Estado git y ramas: `docs/HANDOFF/ESTADO_REPO.md`.
 - Rama de cada actualización de Rock: `Actualizacion_RockRMS_VidaReal_v<versión actual>_a_v<versión nueva>`, creada desde
-  `Produccion_RockRMS_VidaReal_v19.8.1`. En curso (2026-12-02): `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`.
+  `Produccion_RockRMS_VidaReal_v19.8.1`. En curso (2026-12-02): `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`, que
+  también lleva los desarrollos nuevos (p. ej. reservas especiales, 2026-12-02).
 - El repo en GitHub (`Iglesia-Vida-Real/RockRMS-VidaReal`) es **público** y se queda así (es fork de Rock de más de
   1 GB: GitHub no deja hacerlo privado sin soporte; ver `ESTADO_REPO.md`). Lo privado (mapa del servidor, inventario
   de accesos) va en el paquete de handoff `Handoff_VidaReal_2026-11-28`, fuera del repo.
@@ -74,7 +77,9 @@ powershell -ExecutionPolicy Bypass -File ".\Dev Tools\Build\check-prereqs.ps1"
 # Frontend
 cd Rock.JavaScript.Obsidian.Blocks; npm run build      # o build-fast / watch
 
-# Tests (solo el módulo QR tiene tests propios: Rock.Tests/Model/Qr/, MSTest)
+# Tests: módulo QR en Rock.Tests/Model/Qr/ (MSTest); lógica de bloques propios en Rock.Tests.VidaReal/
+#   (MSTest fuera de Rock.sln, prueba el Rock.Blocks.dll de RockWeb\Bin; comandos en su .csproj);
+#   integración SQL de reservas: Dev Tools/Sql/Tests/QREVENT_ReservasEspeciales_Pruebas.sql (solo BD de dev)
 ```
 
 MSBuild de Visual Studio (VS 2022+ / 2026), **no** `dotnet build` para `Rock.sln` (RockWeb es Web

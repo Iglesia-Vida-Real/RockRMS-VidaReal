@@ -106,12 +106,24 @@ namespace Rock.Blocks.QREVENT
 
             /// <param name="columns">«Tabla.Columna» (esquema dbo) que deben existir todas. Constantes del código, nunca datos del usuario.</param>
             public SchemaCheck( params string[] columns )
+                : this( columns, null )
+            {
+            }
+
+            /// <param name="columns">«Tabla.Columna» (esquema dbo) que deben existir todas.</param>
+            /// <param name="extraCondition">Condición SQL adicional que también debe cumplirse (constante del código).</param>
+            public SchemaCheck( string[] columns, string extraCondition )
             {
                 var conditions = columns.Select( c =>
                 {
                     var parts = c.Split( '.' );
                     return $"COL_LENGTH( 'dbo.{parts[0]}', '{parts[1]}' ) IS NOT NULL";
-                } );
+                } ).ToList();
+
+                if ( !string.IsNullOrEmpty( extraCondition ) )
+                {
+                    conditions.Add( extraCondition );
+                }
 
                 _sql = "SELECT CASE WHEN " + string.Join( " AND ", conditions ) + " THEN 1 ELSE 0 END";
             }
@@ -142,9 +154,14 @@ namespace Rock.Blocks.QREVENT
         private static readonly SchemaCheck SlotSettingsSchema = new SchemaCheck(
             "SundayServiceSlot.CheckInOpensMinutesBefore", "SundayServiceSlot.CheckInClosesMinutesAfter", "SundayServiceSlot.ShowInApp" );
 
-        /// <summary><c>QREVENT_SundayService_ReservasEspeciales.sql</c>: «Aparece en la app desde» y reservas por grupo.</summary>
+        /// <summary>
+        /// <c>QREVENT_SundayService_ReservasEspeciales.sql</c>: «Aparece en la app desde» y reservas por grupo. También
+        /// exige el SP de confirmar nuevo: con las columnas pero el SP viejo (alguien volvió a correr Step1, Hardening
+        /// o StoredProcedures_DB) la pantalla ofrecería «Reservar otro servicio» y el SP cancelaría la del domingo.
+        /// </summary>
         private static readonly SchemaCheck SpecialReservationsSchema = new SchemaCheck(
-            "SundayServiceSlot.AppVisibleFromDate", "SundayServiceReservation.SpecialDate" );
+            new[] { "SundayServiceSlot.AppVisibleFromDate", "SundayServiceReservation.SpecialDate" },
+            "OBJECT_DEFINITION( OBJECT_ID( 'dbo.sp_SundayServiceReservationConfirm' ) ) LIKE '%@SpecialDate%'" );
 
         /// <summary>¿Ya se corrió <c>QREVENT_SundayService_SlotSettings.sql</c> (las TRES columnas)?</summary>
         public static bool SlotSettingsColumnsExist( RockContext rockContext )
@@ -289,7 +306,7 @@ namespace Rock.Blocks.QREVENT
             visibleFrom = null;
             error = null;
 
-            if ( string.IsNullOrEmpty( value ) )
+            if ( string.IsNullOrWhiteSpace( value ) )
             {
                 return true;
             }

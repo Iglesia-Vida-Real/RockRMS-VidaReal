@@ -227,6 +227,24 @@ Cada punto: qué falló → cómo se resolvió. Resultados de las pruebas en `up
     funcionar antes y después de correrlos.
 46. `sqlcmd`: `-W` (quitar espacios) y `-y 0` (columnas largas) no se pueden usar juntos; para ver textos largos (Lava,
     definiciones de SP) usar solo `-y 0` o `OBJECT_DEFINITION` con `-o archivo`.
+
+### De la preparación de la 19.9.0 (2026-12-03)
+
+47. **Medir lo que hará una migración en una copia de ANTES de aplicarla.** El 2-dic se concluyó «0 reglas: el hotfix
+    341 no nos afecta» mirando `Rock19Test`, que ya tenía la 19.9.0: el propio hotfix las había borrado. En la copia
+    de prod de antes (`Rock18` local) había 3. Regla: para cada migración que borre o cambie datos, contar las filas
+    afectadas en una copia sin actualizar (o leer su `WHERE` y correrlo como `SELECT`), y ponerlo en el preflight
+    (`19.9.0_preflight_bd_prod.sql`, bloque 12b).
+48. **La rama de producción no se toca** (Fredy, 2026-12-03): es el respaldo exacto de prod para volver atrás. Un commit
+    local hecho en ella por error se quita con `git branch -f <rama> origin/<rama>` (sin perderlo si ya está en la rama
+    de la actualización: comprobar antes con `git merge-base --is-ancestor <commit> <rama-actualización>`).
+49. **Cada medio de emergencia se ensaya antes de la ventana, de punta a punta:** respaldo y restauración de una BD de
+    7 GB (35 s y 15 s en local), y la reversa parcial de un cambio de BD (aplicar → pruebas → revertir → reaplicar →
+    pruebas) sobre una BD restaurada aparte con el estado de prod, que se borra al terminar. Un cambio de BD propio
+    lleva su `_REVERSA.sql` sin pérdida de datos, y el DLL detecta el estado (`SchemaCheck`) para funcionar con o sin él.
+50. **Probar en red local con un iPad:** el sitio de IIS Express debe escuchar en `*:6229` (con reserva de URL y regla de
+    firewall) y la IP de la PC debe estar en los dominios del sitio de Rock (`SiteDomain`); si la IP cambió (DHCP), Rock
+    responde 404 hasta agregarla y reiniciar el sitio. iOS solo da cámara (escáner QR) con `https`.
 ---
 
 ## 5. Checklist corta para el próximo upgrade
