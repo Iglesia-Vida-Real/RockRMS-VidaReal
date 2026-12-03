@@ -8,8 +8,8 @@ prod del 2026-11-19 ya en 19.8.1, **aislada**: transportes apagados, correo a SM
 
 El bloque «Security Version Notice» que trae la 19 (página de inicio interna, solo administradores) consulta a Spark y
 marca la 19.8.1 como versión con vulnerabilidades conocidas. La 19.9.0 (2026-11-24) trae 115 arreglos de seguridad.
-La 19.10 está en preparación (rama `hotfix-19.10` de upstream, sin tag) y la 20.0 en alfa: revisar antes de la ventana
-si salió la 19.10.
+La 19.10 está en preparación (rama `hotfix-19.10` de upstream, sin tag) y la 20.0 en alfa. Revisado el 2026-12-03: la
+19.10 no ha salido; se sigue con la 19.9.0 (detalle en `PLAN_ACTUALIZACION_19.9.0.md`, encabezado).
 
 **No usar el botón «Update Rock» del aviso:** instala Rock oficial desde la tienda y pisaría los desarrollos propios.
 

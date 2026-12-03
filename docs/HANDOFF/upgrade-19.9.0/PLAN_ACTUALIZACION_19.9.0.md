@@ -10,6 +10,16 @@ de la actualización solo después de una ventana exitosa y con su aprobación (
 **Forma de trabajo (igual que el 27-nov):** Fredy ejecuta en los servidores; Claude prepara, revisa cada salida y dice si se
 sigue. Nunca se pasan contraseñas, llaves ni `web.config`. Las salidas con nombres o rutas de servidores no van al repo.
 
+**¿Salió la 19.10? (revisado 2026-12-03, Claude):** no. Último tag estable de upstream: `19.9.0` (2026-11-24); la rama
+`hotfix-19.9` no tiene nada después del tag (no hay 19.9.1). `hotfix-19.10` está en desarrollo activo (458 commits
+desde la 19.9.0, 40 solo el 3-dic) y todavía sin el commit de «alpha packaging», que en la 19.9 llegó el mismo día del
+tag. Por el ritmo de upstream (19.7.0 → 19.8.1 → 19.9.0: 13-oct, 30-oct, 24-nov) se espera para la segunda quincena de
+diciembre o enero. **Se sigue con la 19.9.0**: la ventana tiene que ser antes de que abran las reservas de Navidad
+(18-dic). La 19.10 será su propia actualización: trae 3 hotfixes más (355–357: llaves de Power BI y Google API pasan a
+texto cifrado), más correcciones de seguridad y **toca archivos nuestros** (check-in de VidAventura en `RockWeb/Blocks/CheckIn/`,
+`RegistrationEntry`, `Login`, `RegistrationService`, `TransactionList`, `ControlsController`), así que pide su propio
+merge y pruebas de check-in. Volver a revisar justo antes de armar el kit (paso del §5).
+
 Base probada: la checklist de la 19.8.1 (`../upgrade-19.8.1/CHECKLIST_PRODUCCION_19.8.1.md`), que funcionó, y sus
 lecciones (`../GUIA_PROXIMO_UPGRADE.md` §4).
 
@@ -105,6 +115,9 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
 
 ## 5. Kit (en la PC, después del último commit)
 
+0. Revisar otra vez si salió la 19.10 (`git ls-remote --tags upstream` y la página de versiones de Rock). Si salió,
+   Fredy decide: seguir con la 19.9.0 en la fecha prevista (recomendado si faltan menos de 2 semanas para el 18-dic) o
+   pasar a la 19.10 con su propio merge y pruebas.
 1. Repo limpio en la rama de la actualización; `"Dev Tools\Build\build-all.ps1" -FullObsidian` (+ `npm run build` en
    `Rock.JavaScript.Obsidian.Reporting`); P3 y P4 otra vez contra ese build.
 2. `.\"Dev Tools\Upgrade\New-KitUpgrade.ps1" -Destino ..\kit_19.9.0_<fecha> -Base Produccion_RockRMS_VidaReal_v19.8.1`
