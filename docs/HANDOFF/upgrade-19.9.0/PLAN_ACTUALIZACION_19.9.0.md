@@ -1,7 +1,7 @@
 # Plan de actualización de producción: Rock 19.8.1 → 19.9.0 + reservas especiales
 
-**Responsable y aprobador:** Fredy Ramirez. **Estado:** BORRADOR para aprobar (2026-12-03). Nada de esto se ha hecho en
-producción.
+**Responsable y aprobador:** Fredy Ramirez. **Estado:** **APROBADO por Fredy Ramirez el 2026-12-03.** Siguiente: fase A
+(§4). Nada de esto se ha hecho todavía en producción.
 
 **Rama:** `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`. **La rama `Produccion_RockRMS_VidaReal_v19.8.1` NO se toca**
 (decisión de Fredy, 2026-12-03): es exactamente lo que corre en prod y el respaldo para volver atrás. Se une con la rama
