@@ -687,11 +687,11 @@
                             </div>
                         </template>
                     </div>
+                </div>
 
-                    <!-- Toast -->
-                    <div v-if="toast.show" class="caToast" :class="toast.kind">
-                        {{ toast.message }}
-                    </div>
+                <!-- Toast: fuera de .caContainer, que es contenedor de consultas (container-type) y fijaría el «position: fixed» a él. -->
+                <div v-if="toast.show" class="caToast" :class="toast.kind">
+                    {{ toast.message }}
                 </div>
             </div>
         </template>
@@ -2471,10 +2471,16 @@ onBeforeUnmount(() => {
 
 .caBrand { font-weight: 800; font-size: 17px; }
 
+/*
+ * Los ajustes de pantalla angosta van con @container (ancho del bloque), no con @media (ancho de la ventana): con el
+ * menú lateral de Rock, a ~800 px de ventana el bloque mide ~640 px y con @media seguía en diseño de escritorio, así que
+ * varias partes se apretaban y se montaban (2026-12-03).
+ */
 .caContainer {
     max-width: 980px;
     margin: 0 auto;
     padding: 12px 10px 24px;
+    container-type: inline-size;
 }
 
 .caCard {
@@ -2490,19 +2496,20 @@ onBeforeUnmount(() => {
 .caCardSub { font-size: 12px; color: var(--ca-muted); margin-bottom: 12px; }
 
 /* Contexto */
+/*
+ * Sede, fechas y atajos en una fila si caben; si no, los atajos bajan a su propia línea (2026-12-03). Antes era una
+ * cuadrícula «2fr 1fr 1fr auto»: la columna de atajos tomaba todo su ancho y a ~800 px aplastaba la sede y las fechas.
+ * Ya no es fija (sticky): en dos líneas tapaba las tarjetas al bajar y se veían montadas unas sobre otras.
+ */
 .caContext {
-    display: grid;
-    grid-template-columns: 2fr 1fr 1fr auto;
+    display: flex;
+    flex-wrap: wrap;
     gap: 12px;
-    align-items: end;
-    position: sticky;
-    top: 0;
-    z-index: 20;
+    align-items: flex-end;
 }
-
-@media (max-width: 720px) {
-    .caContext { grid-template-columns: 1fr 1fr; position: static; }
-}
+.caContext > .caField { flex: 1 1 150px; }
+.caContext > .caField:first-child { flex: 2 1 220px; }
+.caContext > .caPresets { flex: 0 1 auto; flex-wrap: wrap; }
 
 .caField { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .caLabel { font-size: 11px; font-weight: 800; color: var(--ca-muted); text-transform: uppercase; letter-spacing: .4px; }
@@ -2588,7 +2595,7 @@ onBeforeUnmount(() => {
     border-radius: 10px;
 }
 
-@media (max-width: 576px) {
+@container (max-width: 576px) {
     .caPreviewBar { flex-direction: column; align-items: stretch; text-align: center; }
     .caTplRow { flex-direction: column; align-items: stretch; }
     .caTplCap { justify-content: space-between; }
@@ -2623,7 +2630,7 @@ onBeforeUnmount(() => {
 }
 .caSlot.isInactive { background: rgba(17,24,39,.03); opacity: .75; }
 
-@media (max-width: 720px) {
+@container (max-width: 720px) {
     .caSlot { flex-direction: column; align-items: stretch; }
     .caSlotActions { justify-content: space-between; }
 }
@@ -2651,7 +2658,7 @@ onBeforeUnmount(() => {
     gap: 12px;
     align-items: end;
 }
-@media (max-width: 720px) {
+@container (max-width: 720px) {
     .caSpecialGrid { grid-template-columns: 1fr 1fr; }
 }
 .caSpecialDay {
@@ -2794,12 +2801,16 @@ onBeforeUnmount(() => {
 }
 .caLinkBtn:hover { text-decoration: underline; }
 
-@media (max-width: 720px) {
+@container (max-width: 720px) {
     .caSpecialGrid { grid-template-columns: 1fr 1fr; }
     .caTimelineRow { grid-template-columns: 96px 1fr; }
     .caTimelineHours { display: none; }
     .caDayService { flex-direction: column; align-items: stretch; }
     .caDayServiceActions { justify-content: flex-start; }
+}
+/* En el teléfono las horas del eje de la puerta se montaban unas sobre otras: se muestra una sí y una no. */
+@container (max-width: 520px) {
+    .caTimelineTick:nth-child(even) { display: none; }
 }
 
 .caOccBar {
@@ -2859,7 +2870,7 @@ onBeforeUnmount(() => {
 .caWeekPick { display: flex; flex-direction: column; gap: 4px; min-width: 160px; }
 .caSelectSm { height: 34px; font-size: 13px; }
 .caKpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 720px) { .caKpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 720px) { .caKpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .caKpi {
     border: 1px solid var(--ca-border);
     border-radius: 10px;
@@ -3031,11 +3042,14 @@ onBeforeUnmount(() => {
 .caTplNotice { margin: 0 0 10px; }
 .caTplRetry { margin-left: 10px; }
 
-@media (max-width: 720px) {
+@container (max-width: 720px) {
     .caSpFields, .caSpFields:has(.caFieldWide), .caEditorFields { grid-template-columns: 1fr 1fr; max-width: none; }
     .caSpCardRow { flex-direction: column; align-items: stretch; }
     .caSpCardDate { min-width: 0; }
     .caKeepRow { grid-template-columns: 1fr; }
+}
+/* Solo cuando la fila de la plantilla se apila (≤576): con «width: 100%» en una fila horizontal el nombre se partía en dos líneas. */
+@container (max-width: 576px) {
     .caTplRight { justify-content: space-between; width: 100%; }
     .caTplEditRows .caTplRight { width: auto; }
 }

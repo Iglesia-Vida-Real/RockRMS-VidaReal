@@ -1,6 +1,6 @@
 # QREVENT — Modulo de Check-in con QR (Frontend Obsidian)
 
-Última actualización: 2026-12-03 (b) (ver las dos últimas secciones)
+Última actualización: 2026-12-03 (c) (ver las tres últimas secciones)
 
 ## Que es este directorio
 
@@ -1388,3 +1388,34 @@ avisos de antes, ninguno en líneas nuevas. Diseño revisado con una maqueta est
 1280, 650 y 375 px (sin desbordes; «Quitar» y «Capacidad» alineados). **No se generó el bundle ni se probó en el sitio**
 (estaba en uso): falta `npm run build`, copiar DLL + bundle juntos y la prueba manual (agregar un día y hora que ya
 existe y uno nuevo, guardar sin cambios, cancelar con cambios, capacidad 0, sede sin plantilla, 375 px).
+
+Después (Claude, mismo día): bundle generado y probado en el sitio local junto con el DLL; ver la prueba en
+`Rock.Blocks/QREVENT/CHANGES.md` § 2026-12-03 (b).
+
+## 2026-12-03 (c) — `SundayServiceCapacityAdmin.obs`: partes que se montaban unas sobre otras
+
+Solo CSS y la posición del aviso flotante en el template. Sin cambios de lógica ni de servidor (no hace falta DLL).
+
+- **Barra de Sede y fechas.** Era una cuadrícula `2fr 1fr 1fr auto` y **fija** (`position: sticky`). La columna de
+  atajos («Esta semana… 6 meses») tomaba todo su ancho: a ~800 px de ventana la Sede y las fechas quedaban de unos
+  pocos píxeles. Al bajar, la barra (en dos líneas) tapaba las tarjetas. Ahora es flex con `wrap` (los atajos bajan a
+  su línea si no caben) y ya no es fija.
+- **Ajustes de pantalla angosta con `@container`** en vez de `@media`. `.caContainer` es contenedor
+  (`container-type: inline-size`): con el menú lateral de Rock, a ~800 px de ventana el bloque mide ~665 px y con
+  `@media` seguía con el diseño de escritorio. Mismos cortes (720 y 576 px), ahora del ancho del bloque.
+- **Aviso flotante (toast)** movido fuera de `.caContainer`: un contenedor de consultas fija a él los hijos con
+  `position: fixed`. Comprobado: sigue a 16 px del borde inferior de la ventana.
+- **Eje de horas de la puerta** (servicio especial): con el bloque ≤520 px se muestra una hora sí y una no (a 375 px
+  había 8 horas en 124 px y se montaban).
+- **Filas de la plantilla:** `.caTplRight { width: 100% }` pasa al corte de 576 px, donde la fila se apila; en una fila
+  horizontal partía el nombre en dos líneas («Sábado / 19:00 h»).
+
+**Verificación (sitio local).** Script en la página: elementos con texto que se cruzan, nombres partidos y desborde
+horizontal, recorriendo toda la página en «Semana normal», «Editar plantilla», «Editar» de un cupo, «Servicios
+especiales», el formulario de servicio especial con su eje y «Métricas», a 375, 680, 800, 1024 y 1280 px: **0 cruces,
+0 desbordes**. Solo se parten en dos líneas etiquetas largas («La puerta abre a las», «Aparece en la app desde
+(opcional)»), lo que es normal. `vue-tsc` sin errores. Requiere iPad/Safari 16+ o Chrome 105+ (2022); en un navegador
+más viejo se ve el diseño de escritorio.
+
+Bloques hermanos no tocados: `SundayServiceRegistration.obs` y `CelebremosQrCheckIn.obs` también usan `sticky` y
+`@media`, pero son páginas públicas sin el menú lateral de Rock; no se revisaron en esta pasada.
