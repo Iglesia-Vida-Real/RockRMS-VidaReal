@@ -39,6 +39,8 @@ si salió la 19.10.
 | Inscripción estándar (`RegistrationEntry`, 630 líneas de upstream sobre nuestro cambio) | «Servicio de Navidad»: cantidad → familiar (llena nombre y apellido) → resumen con total | ✅ hasta antes de cobrar (en local las llaves de pasarela no se descifran: el cobro se prueba en prod) |
 | Check-in VidAventura | Kiosco de prueba en 1024×768 (iPad): bienvenida, búsqueda por teléfono, familia, persona, sala, confirmación | ✅ «Aceptar» visible (el `.nocompile` funciona); check-in a Exploradores |
 | Etiquetas | Impresora ZPL falsa en `127.0.0.1:9101` | ✅ 2 etiquetas (niño y padres), mismo tamaño que en la 19.8.1 |
+| Check-in con iPad real (2026-12-03, Fredy) | App Rock Check-in en el iPad apuntando al sitio de prueba por la red local + impresora Zebra por Bluetooth | ✅ check-in e impresión correctos (al terminar, regresar la app del iPad a la dirección de prod) |
+| Plantilla de horarios guardada (2026-12-03, Claude) | `GetTemplate`/`SaveTemplate`/`Generate` en 862 (sede 2) y `ProcessScan` en 863 | ✅ rechaza horario sin día, duplicado y sello viejo (409); crea «Domingo 16:00 h» semanal (solo domingo); «Aplicar plantilla» en una semana vacía: 7 cupos, «Domingo 7:00 h» solo el domingo, sábado oculto; la puerta trata el horario nuevo como propio («no es para hoy»). Datos de prueba borrados; queda la plantilla guardada de la sede 2 y el Schedule 102 en `Rock19Test`. Unitarias 104/104 |
 | Check-in Manager | Campus → sala Exploradores | ✅ el niño aparece «Presente» |
 | Reservas dominicales | App (860): reservar domingo 9:00 → QR → cancelar | ✅ reserva creada y cancelada (estado 2) |
 | Páginas propias | 860, 862, 863, 847, 962 (Dar), 993 (Wallet), 1038/1040/1041 (QR) | ✅ cargan sin errores |

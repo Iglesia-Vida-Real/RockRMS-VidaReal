@@ -32,7 +32,7 @@ namespace Rock.Blocks.QREVENT
 
     [TextField(
         "Allowed Schedule Ids",
-        Description = "Lista de ScheduleIds permitidos, separados por coma (ej: 7,9,11,13,18).",
+        Description = "Lista de ScheduleIds permitidos, separados por coma (ej: 7,9,11,13,18). Se suman solos los horarios de la plantilla guardada de la sede en Configuración Domingos y los servicios especiales.",
         IsRequired = true,
         DefaultValue = "",
         Order = 1,
@@ -172,7 +172,7 @@ namespace Rock.Blocks.QREVENT
             }
 
             var campusId = GetAttributeValue( AttributeKey.CampusId ).AsInteger();
-            var allowedScheduleIds = ParseCsvInts( GetAttributeValue( AttributeKey.AllowedScheduleIds ) );
+            var allowedScheduleIds = GetAllowedScheduleIds( campusId );
 
             if ( campusId == 0 || allowedScheduleIds.Count == 0 )
             {
@@ -408,7 +408,7 @@ EXEC dbo.sp_SundayServiceCheckIn
         private ActiveSlotResult GetActiveSlotInternal()
         {
             int campusId = GetAttributeValue( AttributeKey.CampusId ).AsInteger();
-            var allowedScheduleIds = ParseCsvInts( GetAttributeValue( AttributeKey.AllowedScheduleIds ) );
+            var allowedScheduleIds = GetAllowedScheduleIds( campusId );
 
             if ( campusId == 0 || allowedScheduleIds.Count == 0 )
             {
@@ -583,13 +583,6 @@ ORDER BY slot.OccurrenceDate, sch.Id
         }
 
         /// <summary>
-        /// Filtro de horarios del escáner: los del atributo «Allowed Schedule Ids» más los
-        /// servicios especiales creados desde Configuración Domingos (categoría
-        /// <see cref="SundayServiceCapacityAdmin.SpecialServiceCategoryGuid"/>, parámetro
-        /// <c>@SpecialGuid</c>). Así un servicio especial no obliga a editar este bloque.
-        /// Los Ids vienen de <see cref="ParseCsvInts"/> (solo enteros positivos).
-        /// </summary>
-        /// <summary>
         /// Cupo de la reserva con el código dado, con sus datos de ventana y si esta puerta lo
         /// recibe (misma sede y horario permitido o especial). Lectura sin lock: el SP vuelve a
         /// validar bajo lock. null si el código no existe.
@@ -632,6 +625,25 @@ WHERE r.ReservationCode = @ReservationCode";
             return TimeZoneInfo.ConvertTimeFromUtc( DateTime.UtcNow, gtZone );
         }
 
+        /// <summary>
+        /// Horarios que recibe esta puerta: los del atributo «Allowed Schedule Ids» más los de la
+        /// plantilla guardada de su sede en Configuración Domingos (<see cref="SundayServiceTemplateStore"/>).
+        /// Así un horario agregado a la plantilla no obliga a editar este bloque; sin plantilla guardada
+        /// manda solo el atributo. Solo enteros positivos: <see cref="BuildScheduleFilter"/> los concatena.
+        /// </summary>
+        private List<int> GetAllowedScheduleIds( int campusId )
+        {
+            return SundayServiceTemplateStore.UnionScheduleIds(
+                ParseCsvInts( GetAttributeValue( AttributeKey.AllowedScheduleIds ) ),
+                SundayServiceTemplateStore.GetScheduleIds( campusId ) );
+        }
+
+        /// <summary>
+        /// Filtro SQL de horarios del escáner: los de <see cref="GetAllowedScheduleIds"/> más los
+        /// servicios especiales creados desde Configuración Domingos (categoría
+        /// <see cref="SundayServiceCapacityAdmin.SpecialServiceCategoryGuid"/>, parámetro
+        /// <c>@SpecialGuid</c>). Así un servicio especial tampoco obliga a editar este bloque.
+        /// </summary>
         private static string BuildScheduleFilter( List<int> allowedScheduleIds )
         {
             return "( slot.ScheduleId IN (" + string.Join( ",", allowedScheduleIds ) + ")"

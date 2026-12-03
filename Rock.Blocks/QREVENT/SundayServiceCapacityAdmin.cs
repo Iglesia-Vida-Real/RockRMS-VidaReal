@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Data.Entity;
 using System.Data.SqlClient;
 using System.Globalization;
 using System.Linq;
@@ -27,7 +28,7 @@ namespace Rock.Blocks.QREVENT
 
     [TextField(
         "Allowed Schedule Ids",
-        Description = "Lista de ScheduleIds permitidos, separados por coma (ej: 7,9,11,13,18).",
+        Description = "Horarios (ScheduleIds separados por coma, ej: 7,9,11,13,18) de las sedes que todavía no guardaron su plantilla con «Editar plantilla». Una sede con plantilla guardada no usa esta lista.",
         IsRequired = true,
         DefaultValue = "",
         Order = 0,
@@ -60,8 +61,11 @@ namespace Rock.Blocks.QREVENT
 
         private const string SpecialServiceCategoryName = "Servicios especiales (Reservas)";
 
-        /// <summary>Duración (DTEND) del Schedule que se crea. Solo informativa: los cortes usan el inicio.</summary>
-        private const int SpecialServiceDurationMinutes = 90;
+        /// <summary>
+        /// Duración (DTEND) de los Schedule que crea este bloque (especiales y horarios nuevos de la
+        /// plantilla). Solo informativa: los cortes usan el inicio.
+        /// </summary>
+        private const int NewScheduleDurationMinutes = 90;
 
         /// <summary>Hasta cuántos días adelante se crea un especial y cuánto antes de su fecha puede aparecer en la app.</summary>
         private const int MaxSpecialServiceDaysAhead = 400;
@@ -355,12 +359,9 @@ namespace Rock.Blocks.QREVENT
                 return new InitBag
                 {
                     notAuthorized = true,
-                    campuses = new List<OptionBag>(),
-                    schedules = new List<ScheduleBag>()
+                    campuses = new List<OptionBag>()
                 };
             }
-
-            var allowedIds = ParseCsvInts( GetAttributeValue( AttributeKey.AllowedScheduleIds ) );
 
             using ( var rockContext = new RockContext() )
             {
@@ -376,11 +377,7 @@ namespace Rock.Blocks.QREVENT
                 return new InitBag
                 {
                     notAuthorized = false,
-                    configError = allowedIds.Count == 0
-                        ? "Configura el atributo del bloque 'Allowed Schedule Ids' con los horarios permitidos."
-                        : null,
                     campuses = campuses,
-                    schedules = GetScheduleBags( rockContext, allowedIds ),
                     defaultCampusId = GetAttributeValue( AttributeKey.DefaultCampusId ).AsInteger(),
                     startDate = RockDateTime.Today.ToString( "yyyy-MM-dd" ),
                     endDate = RockDateTime.Today.AddMonths( 3 ).ToString( "yyyy-MM-dd" ),
@@ -402,8 +399,7 @@ namespace Rock.Blocks.QREVENT
         #region Block Actions
 
         /// <summary>
-        /// Devuelve los slots del campus en el rango, agrupados por fecha,
-        /// más la última capacidad usada por horario (para prellenar la plantilla).
+        /// Devuelve los slots del campus en el rango, agrupados por fecha.
         /// </summary>
         [BlockAction( "GetSlots" )]
         public BlockActionResult GetSlots( GetSlotsRequestBag bag )
@@ -476,27 +472,7 @@ ORDER BY s.OccurrenceDate, sch.[Name]";
                     } )
                     .ToList();
 
-                // Última capacidad usada por horario en este campus (prellenado de plantilla)
-                var capSql = @"
-SELECT x.ScheduleId, x.Capacity
-FROM (
-    SELECT s.ScheduleId, s.Capacity,
-           ROW_NUMBER() OVER ( PARTITION BY s.ScheduleId ORDER BY s.OccurrenceDate DESC, s.Id DESC ) AS rn
-    FROM dbo.SundayServiceSlot s
-    WHERE s.CampusId = @CampusId
-) x
-WHERE x.rn = 1";
-
-                var lastCaps = rockContext.Database.SqlQuery<ScheduleCapacityRow>(
-                    capSql,
-                    new SqlParameter( "@CampusId", bag.campusId )
-                ).ToDictionary( r => r.ScheduleId, r => r.Capacity );
-
-                return ActionOk( new GetSlotsResponseBag
-                {
-                    days = days,
-                    templateCapacities = lastCaps
-                } );
+                return ActionOk( new GetSlotsResponseBag { days = days } );
             }
         }
 
@@ -521,9 +497,10 @@ WHERE x.rn = 1";
                 return ActionBadRequest( rangeError );
             }
 
-            var allowedIds = ParseCsvInts( GetAttributeValue( AttributeKey.AllowedScheduleIds ) );
+            // Solo horarios de la plantilla de la sede, cada uno con SU día (ver ResolveTemplateDay).
+            var templateDays = GetTemplateItems( bag.campusId, out _ ).ToDictionary( i => i.scheduleId, i => i.dayOfWeek );
             var items = ( bag.items ?? new List<GenerateItemBag>() )
-                .Where( i => i != null && allowedIds.Contains( i.scheduleId ) && i.capacity >= 0 )
+                .Where( i => i != null && templateDays.ContainsKey( i.scheduleId ) && i.capacity >= 0 )
                 .GroupBy( i => i.scheduleId )
                 .ToDictionary( g => g.Key, g => g.First().capacity );
 
@@ -542,7 +519,7 @@ WHERE x.rn = 1";
 
             using ( var rockContext = new RockContext() )
             {
-                // 1) Fechas deseadas por horario según su día (BYDAY del iCalendar)
+                // 1) Fechas deseadas por horario según su día (uno solo por horario)
                 var scheduleIds = items.Keys.ToList();
                 var schedules = new ScheduleService( rockContext )
                     .Queryable()
@@ -561,24 +538,17 @@ WHERE x.rn = 1";
                         continue;
                     }
 
-                    var days = ExtractByDayTokens( sch.iCalendarContent )
-                        .Select( IcalDayToDayOfWeek )
-                        .Where( d => d.HasValue )
-                        .Select( d => d.Value )
-                        .ToList();
+                    var day = ResolveTemplateDay( templateDays[kv.Key], GetICalDays( sch.iCalendarContent ) );
 
-                    if ( days.Count == 0 )
+                    if ( day < 0 )
                     {
                         warnings.Add( $"'{sch.Name}' no tiene día definido (BYDAY) en su calendario; se omitió." );
                         continue;
                     }
 
-                    foreach ( var dow in days )
+                    foreach ( var date in GetDaysInclusive( start, end, ( DayOfWeek ) day ) )
                     {
-                        foreach ( var date in GetDaysInclusive( start, end, dow ) )
-                        {
-                            desired[date.ToString( "yyyy-MM-dd" ) + "|" + kv.Key] = kv.Value;
-                        }
+                        desired[date.ToString( "yyyy-MM-dd" ) + "|" + kv.Key] = kv.Value;
                     }
                 }
 
@@ -716,6 +686,182 @@ VALUES ( @CampusId, @OccurrenceDate, @ScheduleId, @Capacity, 0, 0, 1, GETDATE(),
                 skippedSpecialDay = skippedSpecialDay,
                 warnings = warnings
             } );
+        }
+
+        /// <summary>
+        /// Plantilla de horarios de la sede (la guardada o, si la sede nunca guardó, la del atributo del
+        /// bloque) y los horarios de Rock que se le pueden agregar.
+        /// </summary>
+        [BlockAction( "GetTemplate" )]
+        public BlockActionResult GetTemplate( int campusId )
+        {
+            if ( !IsAdminAuthorized() )
+            {
+                return ActionForbidden( "No autorizado." );
+            }
+
+            if ( campusId <= 0 )
+            {
+                return ActionBadRequest( "Parámetros inválidos." );
+            }
+
+            using ( var rockContext = new RockContext() )
+            {
+                return ActionOk( BuildTemplateBag( rockContext, campusId ) );
+            }
+        }
+
+        /// <summary>
+        /// Guarda la plantilla de horarios de la sede (<see cref="SundayServiceTemplateStore"/>). Un ítem
+        /// sin <c>scheduleId</c> pide un horario nuevo (día + hora): se reutiliza el horario activo de
+        /// «Service Times» de ese mismo día y hora o, si no hay, se crea uno. Nunca modifica ni borra
+        /// horarios de Rock (también los usa el check-in), ni toca cupos o reservas: quitar un horario de
+        /// la plantilla solo hace que «Aplicar plantilla» deje de crearle fechas.
+        /// </summary>
+        [BlockAction( "SaveTemplate" )]
+        public BlockActionResult SaveTemplate( SaveTemplateRequestBag bag )
+        {
+            if ( !IsAdminAuthorized() )
+            {
+                return ActionForbidden( "No autorizado." );
+            }
+
+            var campus = bag == null ? null : CampusCache.Get( bag.campusId );
+            if ( campus == null || campus.IsActive == false )
+            {
+                return ActionBadRequest( "Selecciona una sede válida." );
+            }
+
+            var itemsError = ValidateTemplateItems( bag.items );
+            if ( itemsError != null )
+            {
+                return ActionBadRequest( itemsError );
+            }
+
+            using ( var rockContext = new RockContext() )
+            {
+                var serviceTimesId = CategoryCache.GetId( new Guid( Rock.SystemGuid.Category.SCHEDULE_SERVICE_TIMES ) ) ?? 0;
+                var specialId = CategoryCache.GetId( new Guid( SpecialServiceCategoryGuid ) );
+                var currentDays = GetTemplateItems( bag.campusId, out _ ).ToDictionary( i => i.scheduleId, i => i.dayOfWeek );
+                var schedules = LoadTemplateSchedules( rockContext, bag.items.Select( i => i.scheduleId ).ToList(), serviceTimesId );
+                var usedIds = new HashSet<int>( bag.items.Select( i => i.scheduleId ) );
+                var now = RockDateTime.Now;
+
+                // Cada ítem con su hora (para ordenar) y, si hay que crearlo, su Schedule nuevo.
+                var entries = new List<(SundayServiceTemplateStore.TemplateItem Item, string Time, Schedule New)>();
+
+                foreach ( var i in bag.items )
+                {
+                    var item = new SundayServiceTemplateStore.TemplateItem
+                    {
+                        scheduleId = i.scheduleId,
+                        dayOfWeek = i.dayOfWeek,
+                        capacity = i.capacity,
+                        showInApp = i.showInApp
+                    };
+
+                    if ( i.scheduleId > 0 )
+                    {
+                        var schedule = schedules.FirstOrDefault( s => s.Id == i.scheduleId );
+                        if ( schedule == null )
+                        {
+                            return ActionBadRequest( "Uno de los horarios ya no existe en Rock. Pulsa «Cancelar» y vuelve a abrir la plantilla." );
+                        }
+
+                        if ( specialId.HasValue && schedule.CategoryId == specialId )
+                        {
+                            return ActionBadRequest( $"«{schedule.Name}» es un servicio especial: no va en la plantilla semanal." );
+                        }
+
+                        // Lo que ya está en la plantilla se conserva; lo que entra debe ser de los horarios que la pantalla ofrece.
+                        var isInTemplate = currentDays.TryGetValue( i.scheduleId, out var savedDay );
+                        if ( !isInTemplate && !IsAddable( schedule, serviceTimesId ) )
+                        {
+                            return ActionBadRequest( $"«{schedule.Name}» no se puede agregar: debe ser un horario activo de «Service Times», semanal y con día." );
+                        }
+
+                        // El día no lo elige la pantalla: es el ya guardado o, si el horario es nuevo en la plantilla, su primer día en Rock.
+                        if ( i.dayOfWeek != ResolveTemplateDay( isInTemplate ? savedDay : -1, GetICalDays( schedule.iCalendarContent ) ) )
+                        {
+                            return ActionBadRequest( $"El día de «{schedule.Name}» cambió. Pulsa «Cancelar» y vuelve a abrir la plantilla." );
+                        }
+
+                        entries.Add( (item, FormatICalTime( schedule.iCalendarContent ), null) );
+                        continue;
+                    }
+
+                    TryParseTime( i.time, out var time ); // Ya validada en ValidateTemplateItems.
+
+                    var reuse = schedules
+                        .Where( s => IsAddable( s, serviceTimesId )
+                            && ( int ) GetICalDays( s.iCalendarContent )[0] == i.dayOfWeek
+                            && ExtractICalTime( s.iCalendarContent, "DTSTART:" ) == time )
+                        .OrderBy( s => s.Id )
+                        .FirstOrDefault();
+
+                    if ( reuse == null )
+                    {
+                        entries.Add( (item, i.time, new Schedule
+                        {
+                            Name = BuildTemplateScheduleName( i.dayOfWeek, time ),
+                            Description = "Horario de reservas creado desde Configuración Domingos (plantilla) el "
+                                + now.ToString( "dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture ) + ".",
+                            CategoryId = serviceTimesId,
+                            IsActive = true,
+                            iCalendarContent = BuildWeeklyICal( i.dayOfWeek, time, now )
+                        }) );
+                    }
+                    else if ( usedIds.Add( reuse.Id ) )
+                    {
+                        item.scheduleId = reuse.Id;
+                        entries.Add( (item, i.time, null) );
+                    }
+                    else
+                    {
+                        return ActionBadRequest( $"«{reuse.Name}» ya está en la plantilla." );
+                    }
+                }
+
+                var toCreate = entries.Where( e => e.New != null ).ToList();
+                if ( toCreate.Count > 0 && serviceTimesId == 0 )
+                {
+                    return ActionBadRequest( "No se puede crear el horario: Rock no tiene la categoría de horarios «Service Times»." );
+                }
+
+                var stamp = SundayServiceTemplateStore.Save( bag.campusId, bag.stamp, RequestContext.CurrentPerson.PrimaryAliasId, () =>
+                {
+                    if ( toCreate.Count > 0 )
+                    {
+                        // Los horarios nuevos se crean todos o ninguno. La plantilla se escribe después, por
+                        // otra conexión (System Setting): si eso fallara, los horarios quedarían creados y el
+                        // siguiente «Guardar» los reutiliza por día y hora, sin duplicarlos.
+                        rockContext.WrapTransaction( () =>
+                        {
+                            new ScheduleService( rockContext ).AddRange( toCreate.Select( e => e.New ) );
+                            rockContext.SaveChanges();
+                        } );
+
+                        toCreate.ForEach( e => e.Item.scheduleId = e.New.Id );
+                    }
+
+                    return entries
+                        .OrderBy( e => WeekOrder( e.Item.dayOfWeek ) )
+                        .ThenBy( e => e.Time )
+                        .Select( e => e.Item )
+                        .ToList();
+                } );
+
+                if ( stamp == null )
+                {
+                    return ActionConflict( "Otra persona guardó la plantilla de esta sede mientras la editabas. Pulsa «Cancelar» para ver la versión nueva y vuelve a hacer tus cambios." );
+                }
+
+                var result = BuildTemplateBag( rockContext, bag.campusId );
+                result.message = "Plantilla guardada."
+                    + ( toCreate.Count > 0 ? " Horario creado en Rock: " + string.Join( ", ", toCreate.Select( e => "«" + e.New.Name + "»" ) ) + "." : "" );
+
+                return ActionOk( result );
+            }
         }
 
         /// <summary>
@@ -895,6 +1041,11 @@ WHERE Id = @Id",
                 return ActionBadRequest( rangeError );
             }
 
+            if ( !GetTemplateItems( bag.campusId, out _ ).Any( i => i.scheduleId == bag.scheduleId ) )
+            {
+                return ActionBadRequest( "Ese horario no está en la plantilla de la sede." );
+            }
+
             // Las fechas pasadas no se tocan.
             var from = start < RockDateTime.Today ? RockDateTime.Today : start;
             if ( from > end )
@@ -1022,7 +1173,7 @@ ORDER BY s.OccurrenceDate, s.Id",
                 return ActionBadRequest( "Indica la fecha del servicio." );
             }
 
-            if ( !TimeSpan.TryParseExact( bag.time ?? "", @"hh\:mm", CultureInfo.InvariantCulture, out var time ) || time.TotalHours >= 24 )
+            if ( !TryParseTime( bag.time, out var time ) )
             {
                 return ActionBadRequest( "Indica la hora de inicio del servicio." );
             }
@@ -1119,7 +1270,7 @@ ORDER BY s.OccurrenceDate, s.Id",
                             + ( RequestContext?.CurrentPerson != null ? " por " + RequestContext.CurrentPerson.FullName : "" ) + ".",
                         CategoryId = category.Id,
                         IsActive = true,
-                        iCalendarContent = BuildSingleDateICal( startDateTime, SpecialServiceDurationMinutes, now )
+                        iCalendarContent = BuildICal( startDateTime, NewScheduleDurationMinutes, now )
                     };
 
                     new ScheduleService( rockContext ).Add( schedule );
@@ -1186,7 +1337,7 @@ VALUES ( @CampusId, @OccurrenceDate, @ScheduleId, @Capacity, 0, 0, 1, GETDATE(),
                 return ActionBadRequest( rangeError );
             }
 
-            var allowedIds = ParseCsvInts( GetAttributeValue( AttributeKey.AllowedScheduleIds ) );
+            var templateIds = GetTemplateItems( bag.campusId, out _ ).Select( i => i.scheduleId ).ToList();
             var today = RockDateTime.Today;
 
             using ( var rockContext = new RockContext() )
@@ -1232,8 +1383,8 @@ ORDER BY s.OccurrenceDate";
                         var schedules = g
                             .GroupBy( r => r.ScheduleId )
                             .Select( sg => BuildScheduleMetrics( sg.Key, sg.First().ScheduleName, sg.ToList(), today ) )
-                            // Mismo orden que el atributo del bloque (7,9,11,13,18); lo no listado al final.
-                            .OrderBy( m => { var i = allowedIds.IndexOf( m.scheduleId ); return i < 0 ? int.MaxValue : i; } )
+                            // Mismo orden que la plantilla de la sede; lo que no está en ella, al final.
+                            .OrderBy( m => { var i = templateIds.IndexOf( m.scheduleId ); return i < 0 ? int.MaxValue : i; } )
                             .ThenBy( m => m.scheduleName )
                             .ToList();
 
@@ -1404,14 +1555,15 @@ WHERE s.CampusId = @CampusId
         }
 
         /// <summary>
-        /// iCal de una sola fecha (sin RRULE), con DTSTART sin zona horaria: es lo que esperan los
-        /// parsers de este módulo (registro, escáner y este bloque leen la hora de DTSTART).
+        /// iCal con DTSTART sin zona horaria: es lo que esperan los parsers de este módulo (registro,
+        /// escáner y este bloque leen la hora de DTSTART). Mismas líneas y orden que los que guarda Rock.
         /// </summary>
-        private static string BuildSingleDateICal( DateTime start, int durationMinutes, DateTime now )
+        /// <param name="rrule">Regla de repetición (p. ej. <c>FREQ=WEEKLY;BYDAY=SU</c>); null = una sola fecha.</param>
+        private static string BuildICal( DateTime start, int durationMinutes, DateTime now, string rrule = null )
         {
             const string fmt = "yyyyMMdd'T'HHmmss";
 
-            return string.Join( "\r\n", new[]
+            var lines = new List<string>
             {
                 "BEGIN:VCALENDAR",
                 "PRODID:-//github.com/SparkDevNetwork/Rock//NONSGML Rock//EN",
@@ -1419,12 +1571,17 @@ WHERE s.CampusId = @CampusId
                 "BEGIN:VEVENT",
                 "DTEND:" + start.AddMinutes( durationMinutes ).ToString( fmt, CultureInfo.InvariantCulture ),
                 "DTSTAMP:" + now.ToString( fmt, CultureInfo.InvariantCulture ),
-                "DTSTART:" + start.ToString( fmt, CultureInfo.InvariantCulture ),
-                "SEQUENCE:0",
-                "UID:" + Guid.NewGuid().ToString(),
-                "END:VEVENT",
-                "END:VCALENDAR"
-            } ) + "\r\n";
+                "DTSTART:" + start.ToString( fmt, CultureInfo.InvariantCulture )
+            };
+
+            if ( rrule != null )
+            {
+                lines.Add( "RRULE:" + rrule );
+            }
+
+            lines.AddRange( new[] { "SEQUENCE:0", "UID:" + Guid.NewGuid().ToString(), "END:VEVENT", "END:VCALENDAR" } );
+
+            return string.Join( "\r\n", lines ) + "\r\n";
         }
 
         private static bool TryParseRange( string startDate, string endDate, out DateTime start, out DateTime end, out string error )
@@ -1455,41 +1612,245 @@ WHERE s.CampusId = @CampusId
             return true;
         }
 
-        private static List<ScheduleBag> GetScheduleBags( RockContext rockContext, List<int> allowedIds )
+        #region Plantilla de horarios
+
+        /// <summary>Máximo de horarios por plantilla (acota el JSON guardado).</summary>
+        private const int MaxTemplateItems = 30;
+
+        /// <summary>
+        /// Ítems de la plantilla de la sede: la guardada desde la pantalla o, si la sede nunca guardó, la
+        /// de siempre (atributo «Allowed Schedule Ids» del bloque, con día -1 = «el primer día del horario
+        /// en Rock» y sin capacidad). Es el único punto por el que las acciones saben qué horarios son de
+        /// la plantilla. No consulta la BD.
+        /// </summary>
+        /// <param name="saved">La plantilla guardada; null si la sede usa la del atributo.</param>
+        private List<SundayServiceTemplateStore.TemplateItem> GetTemplateItems( int campusId, out SundayServiceTemplateStore.CampusTemplate saved )
         {
-            if ( allowedIds.Count == 0 )
+            saved = SundayServiceTemplateStore.GetCampus( campusId );
+
+            return saved != null
+                ? saved.items
+                : ParseCsvInts( GetAttributeValue( AttributeKey.AllowedScheduleIds ) )
+                    .Distinct()
+                    .Select( id => new SundayServiceTemplateStore.TemplateItem { scheduleId = id, dayOfWeek = -1 } )
+                    .ToList();
+        }
+
+        /// <summary>
+        /// El ÚNICO día de la semana en que la plantilla crea un horario (0 = domingo … 6 = sábado;
+        /// -1 = ninguno): el guardado en la plantilla o, sin él (sede que nunca guardó), el primer BYDAY
+        /// del horario en Rock. Nunca todos los BYDAY: un «Domingo 7:00 h» que en Rock también tiene de
+        /// lunes a sábado (así está en la copia local de prueba desde el 20-nov) no debe crear cupos entre semana. La pantalla, su vista
+        /// previa y <see cref="Generate"/> usan esta misma regla.
+        /// </summary>
+        private static int ResolveTemplateDay( int templateDay, List<DayOfWeek> rockDays )
+        {
+            if ( templateDay >= 0 && templateDay <= 6 )
             {
-                return new List<ScheduleBag>();
+                return templateDay;
             }
 
-            var schedules = new ScheduleService( rockContext )
+            return rockDays.Count > 0 ? ( int ) rockDays[0] : -1;
+        }
+
+        /// <summary>Aviso de la fila cuando el día de la plantilla no es, sin más, el del horario en Rock; null si coinciden.</summary>
+        private static string BuildDayWarning( int day, List<DayOfWeek> rockDays )
+        {
+            if ( day < 0 )
+            {
+                return "Este horario no tiene día en Rock: quítalo, no se puede generar.";
+            }
+
+            if ( rockDays.Count > 1 )
+            {
+                return $"En Rock este horario tiene varios días; la plantilla solo crea el {DayName( day )}.";
+            }
+
+            return rockDays.Count == 1 && ( int ) rockDays[0] == day
+                ? null
+                : $"En Rock este horario ya no es de {DayName( day )}; la plantilla lo sigue creando el {DayName( day )}.";
+        }
+
+        /// <summary>Día en español y en minúsculas («domingo»).</summary>
+        private static string DayName( int dayOfWeek )
+        {
+            return SpanishCulture.DateTimeFormat.GetDayName( ( DayOfWeek ) dayOfWeek );
+        }
+
+        /// <summary>Orden de lunes a domingo, como la semana de Métricas (el sábado va antes que el domingo); sin día, al final.</summary>
+        private static int WeekOrder( int dayOfWeek )
+        {
+            return dayOfWeek < 0 ? 7 : ( dayOfWeek + 6 ) % 7;
+        }
+
+        /// <summary>¿Horario semanal de Rock con día y hora? Es lo único que la plantilla sabe repetir.</summary>
+        private static bool IsWeeklySchedule( string iCal )
+        {
+            return ( iCal ?? "" ).IndexOf( "FREQ=WEEKLY", StringComparison.OrdinalIgnoreCase ) >= 0
+                && GetICalDays( iCal ).Count > 0
+                && ExtractICalTime( iCal, "DTSTART:" ).HasValue;
+        }
+
+        /// <summary>Nombre de un horario nuevo, como los que ya existen: «Domingo 9:30 h», «Sábado 19:00 h».</summary>
+        private static string BuildTemplateScheduleName( int dayOfWeek, TimeSpan time )
+        {
+            return SpanishCulture.TextInfo.ToTitleCase( DayName( dayOfWeek ) )
+                + " " + DateTime.Today.Add( time ).ToString( "H:mm", CultureInfo.InvariantCulture ) + " h";
+        }
+
+        /// <summary>iCal semanal de UN día para un horario nuevo; empieza en la primera fecha de ese día desde hoy.</summary>
+        private static string BuildWeeklyICal( int dayOfWeek, TimeSpan time, DateTime now )
+        {
+            var first = GetDaysInclusive( now, now.AddDays( 6 ), ( DayOfWeek ) dayOfWeek )[0];
+            return BuildICal( first.Add( time ), NewScheduleDurationMinutes, now, "FREQ=WEEKLY;BYDAY=" + ICalDayTokens[dayOfWeek] );
+        }
+
+        /// <summary>HH:mm (24 h) → hora del día.</summary>
+        private static bool TryParseTime( string value, out TimeSpan time )
+        {
+            return TimeSpan.TryParseExact( value ?? "", @"hh\:mm", CultureInfo.InvariantCulture, out time ) && time.TotalHours < 24;
+        }
+
+        /// <summary>
+        /// null si los ítems que manda la pantalla se pueden guardar; si no, el mensaje. Solo lo que se
+        /// sabe sin consultar la BD; que cada horario exista y no sea especial lo revisa <see cref="SaveTemplate"/>.
+        /// </summary>
+        private static string ValidateTemplateItems( List<SaveTemplateItemBag> items )
+        {
+            if ( items == null || items.Count == 0 || items.Contains( null ) )
+            {
+                return "La plantilla necesita al menos un horario.";
+            }
+
+            if ( items.Count > MaxTemplateItems )
+            {
+                return $"La plantilla admite hasta {MaxTemplateItems} horarios.";
+            }
+
+            if ( items.Any( i => i.dayOfWeek < 0 || i.dayOfWeek > 6 ) )
+            {
+                return "Hay un horario sin día: quítalo de la plantilla, no se puede generar.";
+            }
+
+            if ( items.Any( i => i.capacity < 0 || i.capacity > SundayServiceTemplateStore.MaxCapacity ) )
+            {
+                return $"La capacidad de cada horario debe estar entre 0 y {SundayServiceTemplateStore.MaxCapacity}.";
+            }
+
+            if ( items.Any( i => i.scheduleId <= 0 && !TryParseTime( i.time, out _ ) ) )
+            {
+                return "Indica la hora del horario nuevo.";
+            }
+
+            // Repetido = el mismo horario de Rock dos veces, o dos horarios nuevos del mismo día y hora.
+            var keys = items.Select( i => i.scheduleId > 0 ? i.scheduleId.ToString() : i.dayOfWeek + "|" + i.time ).ToList();
+
+            return keys.Distinct().Count() == keys.Count ? null : "Hay un horario repetido en la plantilla.";
+        }
+
+        /// <summary>
+        /// Horarios de Rock que necesita la plantilla: los de <paramref name="ids"/> más los activos de
+        /// «Service Times» (los que se pueden agregar o reutilizar).
+        /// </summary>
+        private static List<Schedule> LoadTemplateSchedules( RockContext rockContext, List<int> ids, int serviceTimesId )
+        {
+            return new ScheduleService( rockContext )
                 .Queryable()
-                .Where( s => allowedIds.Contains( s.Id ) )
-                .Select( s => new { s.Id, s.Name, s.iCalendarContent } )
-                .ToList();
-
-            return schedules
-                .Select( s =>
-                {
-                    var dow = ExtractByDayTokens( s.iCalendarContent )
-                        .Select( IcalDayToDayOfWeek )
-                        .FirstOrDefault( d => d.HasValue );
-
-                    var time = ExtractICalTime( s.iCalendarContent, "DTSTART:" );
-
-                    return new ScheduleBag
-                    {
-                        id = s.Id,
-                        name = s.Name,
-                        dayOfWeek = dow.HasValue ? ( int ) dow.Value : -1,
-                        dayText = dow.HasValue ? SpanishCulture.DateTimeFormat.GetDayName( dow.Value ) : "sin día",
-                        timeText = time.HasValue ? DateTime.Today.Add( time.Value ).ToString( "HH:mm" ) : ""
-                    };
-                } )
-                .OrderBy( s => s.dayOfWeek )
-                .ThenBy( s => s.timeText )
+                .AsNoTracking()
+                .Where( s => ids.Contains( s.Id ) || ( s.IsActive && s.CategoryId == serviceTimesId ) )
                 .ToList();
         }
+
+        /// <summary>
+        /// ¿Se puede agregar a la plantilla (o reutilizar para un horario nuevo)? Activo, de «Service
+        /// Times» y semanal con día y hora. Los servicios especiales viven en otra categoría: quedan fuera.
+        /// </summary>
+        private static bool IsAddable( Schedule schedule, int serviceTimesId )
+        {
+            return schedule.IsActive && schedule.CategoryId == serviceTimesId && IsWeeklySchedule( schedule.iCalendarContent );
+        }
+
+        /// <summary>
+        /// Lo que muestra la pantalla: filas de la plantilla de la sede (guardada o la del atributo, con la
+        /// última capacidad usada) y horarios que se pueden agregar. Un horario que ya no existe en Rock
+        /// no sale.
+        /// </summary>
+        private TemplateBag BuildTemplateBag( RockContext rockContext, int campusId )
+        {
+            var items = GetTemplateItems( campusId, out var saved );
+            var serviceTimesId = CategoryCache.GetId( new Guid( Rock.SystemGuid.Category.SCHEDULE_SERVICE_TIMES ) ) ?? 0;
+            var schedules = LoadTemplateSchedules( rockContext, items.Select( i => i.scheduleId ).ToList(), serviceTimesId );
+
+            if ( saved == null )
+            {
+                // Sede que nunca guardó: la capacidad sale del cupo más reciente de cada horario.
+                var lastCapacities = rockContext.Database.SqlQuery<ScheduleCapacityRow>( @"
+SELECT x.ScheduleId, x.Capacity
+FROM (
+    SELECT s.ScheduleId, s.Capacity,
+           ROW_NUMBER() OVER ( PARTITION BY s.ScheduleId ORDER BY s.OccurrenceDate DESC, s.Id DESC ) AS rn
+    FROM dbo.SundayServiceSlot s
+    WHERE s.CampusId = @CampusId
+) x
+WHERE x.rn = 1",
+                    new SqlParameter( "@CampusId", campusId )
+                ).ToDictionary( r => r.ScheduleId, r => r.Capacity );
+
+                foreach ( var item in items )
+                {
+                    lastCapacities.TryGetValue( item.scheduleId, out var capacity );
+                    item.capacity = capacity;
+                }
+            }
+
+            var rows = items
+                .Join( schedules, i => i.scheduleId, s => s.Id, ( i, s ) =>
+                {
+                    var row = ToScheduleBag<TemplateRowBag>( s, i.dayOfWeek );
+                    row.capacity = i.capacity;
+                    row.showInApp = i.showInApp;
+                    return row;
+                } );
+
+            return new TemplateBag
+            {
+                campusId = campusId,
+                isSaved = saved != null,
+                stamp = saved?.modifiedDateTime ?? "",
+                rows = SortByWeek( rows ),
+                availableSchedules = SortByWeek( schedules
+                    .Where( s => IsAddable( s, serviceTimesId ) )
+                    .Select( s => ToScheduleBag<ScheduleBag>( s, -1 ) ) )
+            };
+        }
+
+        /// <param name="templateDay">Día guardado en la plantilla; -1 = el primero del horario en Rock.</param>
+        private static T ToScheduleBag<T>( Schedule schedule, int templateDay ) where T : ScheduleBag, new()
+        {
+            var rockDays = GetICalDays( schedule.iCalendarContent );
+            var day = ResolveTemplateDay( templateDay, rockDays );
+
+            return new T
+            {
+                id = schedule.Id,
+                name = schedule.Name,
+                dayOfWeek = day,
+                dayText = day >= 0 ? DayName( day ) : "sin día",
+                timeText = FormatICalTime( schedule.iCalendarContent ),
+                warning = BuildDayWarning( day, rockDays )
+            };
+        }
+
+        private static List<T> SortByWeek<T>( IEnumerable<T> bags ) where T : ScheduleBag
+        {
+            return bags
+                .OrderBy( b => WeekOrder( b.dayOfWeek ) )
+                .ThenBy( b => b.timeText )
+                .ThenBy( b => b.name )
+                .ToList();
+        }
+
+        #endregion
 
         private static List<int> ParseCsvInts( string csv )
         {
@@ -1542,7 +1903,7 @@ WHERE s.CampusId = @CampusId
                     t = t.Substring( t.Length - 2, 2 ); // 1SU, -1SA, etc.
                 }
 
-                if ( ( t == "SU" || t == "MO" || t == "TU" || t == "WE" || t == "TH" || t == "FR" || t == "SA" ) && !list.Contains( t ) )
+                if ( Array.IndexOf( ICalDayTokens, t ) >= 0 && !list.Contains( t ) )
                 {
                     list.Add( t );
                 }
@@ -1551,19 +1912,13 @@ WHERE s.CampusId = @CampusId
             return list;
         }
 
-        private static DayOfWeek? IcalDayToDayOfWeek( string token )
+        /// <summary>Días de iCal en el orden de <see cref="DayOfWeek"/> (0 = domingo).</summary>
+        private static readonly string[] ICalDayTokens = { "SU", "MO", "TU", "WE", "TH", "FR", "SA" };
+
+        /// <summary>Días (BYDAY) del horario, en el orden en que los trae su iCal; vacío si no tiene.</summary>
+        private static List<DayOfWeek> GetICalDays( string iCal )
         {
-            switch ( ( token ?? "" ).Trim().ToUpperInvariant() )
-            {
-                case "SU": return DayOfWeek.Sunday;
-                case "MO": return DayOfWeek.Monday;
-                case "TU": return DayOfWeek.Tuesday;
-                case "WE": return DayOfWeek.Wednesday;
-                case "TH": return DayOfWeek.Thursday;
-                case "FR": return DayOfWeek.Friday;
-                case "SA": return DayOfWeek.Saturday;
-                default: return null;
-            }
+            return ExtractByDayTokens( iCal ).Select( t => ( DayOfWeek ) Array.IndexOf( ICalDayTokens, t ) ).ToList();
         }
 
         private static TimeSpan? ExtractICalTime( string iCal, string property )
@@ -1621,9 +1976,7 @@ WHERE s.CampusId = @CampusId
         public class InitBag
         {
             public bool notAuthorized { get; set; }
-            public string configError { get; set; }
             public List<OptionBag> campuses { get; set; }
-            public List<ScheduleBag> schedules { get; set; }
             public int defaultCampusId { get; set; }
             public string startDate { get; set; }
             public string endDate { get; set; }
@@ -1653,13 +2006,75 @@ WHERE s.CampusId = @CampusId
             public string text { get; set; }
         }
 
+        /// <summary>Un horario de Rock visto por la plantilla (también los que se le pueden agregar).</summary>
         public class ScheduleBag
         {
             public int id { get; set; }
             public string name { get; set; }
+
+            /// <summary>Único día en que la plantilla lo crea (0 = domingo … 6 = sábado); -1 = sin día.</summary>
             public int dayOfWeek { get; set; }
+
             public string dayText { get; set; }
+
+            /// <summary>Hora de inicio (DTSTART) en HH:mm; vacío si el Schedule no la trae.</summary>
             public string timeText { get; set; }
+
+            /// <summary>Aviso si en Rock el horario tiene varios días, otro día o ninguno; null si coincide.</summary>
+            public string warning { get; set; }
+        }
+
+        /// <summary>Fila de la plantilla de una sede.</summary>
+        public class TemplateRowBag : ScheduleBag
+        {
+            public int capacity { get; set; }
+
+            /// <summary>false = las fechas nuevas de este horario no aparecen en la app de reservas.</summary>
+            public bool showInApp { get; set; }
+        }
+
+        public class TemplateBag
+        {
+            public int campusId { get; set; }
+
+            /// <summary>false = la sede nunca guardó: las filas salen del atributo «Allowed Schedule Ids» del bloque.</summary>
+            public bool isSaved { get; set; }
+
+            /// <summary>Sello de concurrencia: se devuelve tal cual al guardar. Vacío si la sede nunca guardó.</summary>
+            public string stamp { get; set; }
+
+            public List<TemplateRowBag> rows { get; set; }
+
+            /// <summary>Horarios activos de «Service Times», semanales y con día. La pantalla oculta los que ya están en la plantilla.</summary>
+            public List<ScheduleBag> availableSchedules { get; set; }
+
+            /// <summary>Solo al guardar: resultado para mostrar.</summary>
+            public string message { get; set; }
+        }
+
+        public class SaveTemplateItemBag
+        {
+            /// <summary>Horario de Rock; 0 = horario nuevo (se reutiliza o se crea por <c>dayOfWeek</c> + <c>time</c>).</summary>
+            public int scheduleId { get; set; }
+
+            /// <summary>0 = domingo … 6 = sábado. En un horario existente debe ser el que mostró la pantalla.</summary>
+            public int dayOfWeek { get; set; }
+
+            /// <summary>HH:mm (24 h). Solo para un horario nuevo.</summary>
+            public string time { get; set; }
+
+            public int capacity { get; set; }
+            public bool showInApp { get; set; }
+        }
+
+        public class SaveTemplateRequestBag
+        {
+            public int campusId { get; set; }
+
+            /// <summary>El <see cref="TemplateBag.stamp"/> que se leyó.</summary>
+            public string stamp { get; set; }
+
+            public List<SaveTemplateItemBag> items { get; set; }
         }
 
         public class GetSlotsRequestBag
@@ -1672,7 +2087,6 @@ WHERE s.CampusId = @CampusId
         public class GetSlotsResponseBag
         {
             public List<DaySlotsBag> days { get; set; }
-            public Dictionary<int, int> templateCapacities { get; set; }
         }
 
         public class DaySlotsBag

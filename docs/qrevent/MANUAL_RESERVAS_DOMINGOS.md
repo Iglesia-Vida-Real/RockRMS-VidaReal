@@ -2,7 +2,8 @@
 
 Para quien configura las reservas de los servicios (administración, ministerio, TI). Cubre lo de siempre y las
 funciones nuevas de noviembre de 2026: **servicios especiales**, **horario de la puerta por servicio** y
-**visible en la app**. Resumen corto: `GUIA_RESERVAS_DOMINGOS.md`. Detalle técnico: `Rock.Blocks/QREVENT/CHANGES.md`.
+**visible en la app**; y la de diciembre: la **plantilla de horarios guardada por sede** («Editar plantilla», §3.1 y
+§4.10). Resumen corto: `GUIA_RESERVAS_DOMINGOS.md`. Detalle técnico: `Rock.Blocks/QREVENT/CHANGES.md`.
 
 ---
 
@@ -94,14 +95,23 @@ Arriba se elige la **Sede**. Hay tres pestañas:
 
 - **Rango** (Desde / Hasta, o los botones Esta semana, 4 semanas, 3 meses, 6 meses): las fechas con las que se
   trabaja.
-- **Plantilla de horarios**, una fila por horario semanal:
+- **Plantilla de horarios**: los horarios de una semana normal **de esa sede**, una fila por horario. **Se guarda
+  por sede** (desde el 2026-12-03): cada sede tiene sus horarios y sus capacidades, y al cambiar de sede la
+  pantalla carga los de esa sede.
   - Casilla de la **izquierda**: a qué horarios se aplica la plantilla al pulsar «Aplicar plantilla». **No oculta
     nada.**
   - **Visible en la app**: se aplica **al instante** a todas las fechas de ese horario dentro del rango (de hoy en
     adelante). Si en el rango hay fechas visibles y ocultas, queda a medias y dice «(N ocultas)».
-  - **Capacidad**: lugares para las fechas que se creen o actualicen.
+  - **Capacidad**: lugares para las fechas que se creen o actualicen. Viene de la plantilla guardada; si la
+    cambias aquí vale solo para esa aplicación (para dejarla fija: «Editar plantilla»).
   - **Sobrescribir la capacidad** de las fechas que ya existen y **Desactivar los horarios que no estén en la
     plantilla** (solo sin reservas; nunca toca un servicio especial).
+  - **Editar plantilla** (botón arriba a la derecha de la tarjeta): agregar o quitar horarios y fijar la capacidad
+    y el «Visible en la app» con que se crean las fechas nuevas. Ver §4.10.
+  - **Cada horario crea fechas de un solo día de la semana**: el que muestra su fila. Si en Rock ese horario tiene
+    varios días (pasa con los que también usa el check-in), la fila lo avisa y la plantilla solo crea el suyo.
+  - Una sede que todavía no guardó su plantilla muestra los horarios de siempre (los configurados en el bloque) y
+    un aviso; queda guardada la primera vez que se pulsa «Guardar plantilla».
 - **Disponibilidad del rango**: cada servicio con lugares, reservados, ingresaron, apartados, disponibles y
   «Puerta 8:45 a 10:20». Botones:
   - **Editar**: lugares, «La puerta abre a las», «La puerta cierra a las», «Mostrar en la app de reservas».
@@ -127,7 +137,8 @@ los servicios especiales.
 ### 4.1 Abrir las semanas normales (cada mes o trimestre)
 
 1. 862 → **Semana normal** → Sede → botón **3 meses**.
-2. Revisa en la plantilla la **Capacidad** de cada horario y que su casilla de la izquierda esté marcada.
+2. Revisa en la plantilla la **Capacidad** de cada horario y que su casilla de la izquierda esté marcada. Si falta
+   o sobra un horario, primero «Editar plantilla» (§4.10).
 3. Pulsa **Aplicar plantilla**. El aviso dice cuántos servicios creó o actualizó.
 4. Revisa la lista: cada fecha con sus servicios y «Puerta …» como siempre.
 
@@ -196,6 +207,36 @@ puede quitar.
 
 Editar → «La puerta cierra a las» con la hora actual → Guardar. (Ocultarlo de la app **no** cierra la puerta.)
 
+### 4.10 Agregar, quitar o cambiar un horario de la semana normal (Editar plantilla)
+
+Para cuando una sede abre un servicio nuevo cada semana, deja de tener uno o cambia su capacidad de siempre.
+
+1. 862 → **Semana normal** → elige la **Sede** → en «Plantilla de horarios», **Editar plantilla**.
+2. En cada fila puedes cambiar la **Capacidad** y **«Visible en la app (fechas nuevas)»** (desmarcado = las fechas
+   que se creen de ese horario nacen ocultas). El día y la hora no se cambian: vienen del horario de Rock.
+3. **Quitar** saca el horario de la plantilla. **No borra sus fechas ni sus reservas**: solo deja de crear fechas
+   nuevas. Si ya hay fechas creadas que no habrá, ocúltalas o desactívalas (§4.6 y §4.7).
+4. **Agregar horario**, dos caminos:
+   - **Elegir uno que ya existe**: la lista trae los horarios semanales activos de Rock (categoría «Service
+     Times») que aún no están en la plantilla.
+   - **Crear horario nuevo**: elige **día** y **hora de inicio**. Se llamará, por ejemplo, «Domingo 9:30 h». Si en
+     Rock ya hay un horario activo de ese día y hora se usa ese; si no, se crea al guardar.
+5. **Guardar plantilla.** El aviso verde confirma y dice si se creó un horario en Rock. **Cancelar** descarta los
+   cambios.
+6. Para que el horario nuevo tenga fechas: elige el rango y pulsa **Aplicar plantilla** (§4.1). Guardar la
+   plantilla **no** crea fechas por sí solo.
+
+Notas:
+
+- **Cambiar la hora de un servicio** (por ejemplo, de 9:00 a 9:30): agrega el horario nuevo y quita el anterior.
+  Las fechas ya creadas del anterior siguen existiendo: desactívalas si no tienen reservas, u ocúltalas y avisa.
+- **La puerta no necesita ajustes**: el escáner de la sede acepta solo los horarios de su plantilla guardada.
+- Si dos personas editan la misma sede a la vez, a la segunda le sale «Otra persona guardó la plantilla…»:
+  **Cancelar** (carga la versión nueva) y volver a hacer el cambio.
+- Si cambias de sede con la edición abierta, los cambios sin guardar se descartan (sale un aviso).
+- Un horario creado así queda en Rock en Administración → General → Horarios, categoría «Service Times». No
+  borrarlo ni cambiarle el día o la hora desde ahí (§7).
+
 ---
 
 ## 5. Ejemplo: Navidad 2026
@@ -222,6 +263,14 @@ Editar → «La puerta cierra a las» con la hora actual → Guardar. (Ocultarlo
 | Sale un aviso azul «falta preparar la base de datos» | TI debe correr `Dev Tools/Sql/QREVENT_SundayService_SlotSettings.sql`. Mientras tanto todo funciona con lo normal (15 min / 1 h 20 min, todo visible) |
 | El nombre del especial no acepta una hora | La hora se agrega sola; escribe solo el nombre |
 | «La puerta no puede abrir después de la hora de inicio» | La apertura debe ser a la hora de inicio o antes (hasta 3 h antes) |
+| Agregué un horario a la plantilla y no sale en la app | Guardar la plantilla no crea fechas: elige el rango y pulsa **Aplicar plantilla** (§4.10, paso 6) |
+| Quité un horario de la plantilla y sus fechas siguen saliendo | Quitar solo deja de crear fechas nuevas. Las que ya existen se ocultan o desactivan (§4.6, §4.7) |
+| La fila dice «En Rock este horario tiene varios días…» | Es un aviso, no un error: la plantilla solo crea el día que muestra la fila |
+| La fila dice «Este horario no tiene día en Rock…» | Ese horario no es semanal y no se puede generar: quítalo en «Editar plantilla» y agrega uno semanal |
+| «El día de … cambió» o «Otra persona guardó la plantilla…» al guardar | Pulsa **Cancelar** (carga la versión actual) y repite el cambio |
+| El horario que busco no sale en «Elegir uno que ya existe» | Solo salen horarios **activos**, **semanales** y de la categoría «Service Times». Usa «Crear horario nuevo» |
+| Cambié la capacidad en la plantilla y al volver a entrar está la anterior | Fuera de «Editar plantilla» la capacidad vale solo para esa aplicación. Para dejarla fija: Editar plantilla → Guardar plantilla |
+| ¿Dónde se guarda la plantilla? (TI) | En Rock, System Setting `com.vidareal.QREVENT.SundayServiceTemplate` (un JSON con todas las sedes). No editarlo a mano |
 
 ---
 
@@ -231,5 +280,9 @@ Editar → «La puerta cierra a las» con la hora actual → Guardar. (Ocultarlo
   (Reservas)».
 - No llenar «Enable Check-in / Close Check-in» de esos horarios ni ligarlos a grupos (eso es del check-in de
   niños, no de las reservas).
-- No editar las listas de horarios de los bloques (atributos de bloque) para un especial: ya no hace falta.
+- No editar las listas de horarios de los bloques (atributos de bloque) para un especial ni para un horario
+  semanal nuevo: ya no hace falta (los especiales se reconocen solos y los semanales se agregan con «Editar
+  plantilla»). Esas listas solo siguen valiendo para las sedes que aún no guardaron su plantilla.
+- No borrar ni desactivar desde Horarios de Rock un horario que esté en una plantilla, ni cambiarle el día o la
+  hora: sus fechas y reservas quedarían apuntando a otra cosa. Para cambiar la hora, ver §4.10.
 - No desplegar el DLL sin la pantalla (o al revés): van juntos (ver `DESPLIEGUE_RESERVAS_SERVICIOS_ESPECIALES.md`).

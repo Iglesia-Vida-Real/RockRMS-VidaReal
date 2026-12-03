@@ -22,6 +22,7 @@ lecciones (`../GUIA_PROXIMO_UPGRADE.md` §4).
 | **Rock 19.9.0** | 115 correcciones de seguridad. **0 migraciones del core**; 11 hotfixes del plugin «Rock» (296 → 307 filas) que corren solos al arrancar. No borra archivos de `RockWeb` respecto de la 19.8.1. No trae paquetes NuGet nuevos | Bajo (ver pruebas locales) |
 | `web.config` | **No cambia**: la plantilla de la 19.9.0 es idéntica a la de la 19.8.1. Se queda el de prod | Ninguno |
 | **Reservas especiales** (commit `664449eae8`) | Reserva normal + una por cada fecha especial; «Aparece en la app desde» | Medio: toca la BD (abajo) |
+| **Plantilla de horarios guardada** (2026-12-03) | «Editar plantilla» en Configuración Domingos → Semana normal (agregar/quitar horarios, capacidad, visible en la app), guardada por sede; un solo día por horario al aplicar; la puerta acepta sola los horarios de la plantilla | Bajo: sin script. Hasta que alguien pulse «Guardar plantilla» todo sigue con la lista del bloque |
 | `TestCybersource.ascx` | Bloque de prueba de pagos (páginas 850/851) que no compila desde la 19: se **mueve** a la carpeta de respaldo, no se borra | Bajo |
 
 ### Qué cambia en la BD de producción (nada de datos de personas se borra)
@@ -32,6 +33,7 @@ lecciones (`../GUIA_PROXIMO_UPGRADE.md` §4).
 | `SpecialDate` en las reservas de servicios especiales que ya existan | Script de reservas | Solo pone la fecha; no cambia ni borra reservas |
 | Índice único de reservas activas: `(PersonAliasId)` → `(PersonAliasId, SpecialDate)` | Script de reservas | Es un **índice**, no datos. Se crea el nuevo antes de quitar el viejo |
 | `sp_SundayServiceReservationConfirm` | Script de reservas | Reemplaza solo dentro del mismo grupo; el resto idéntico al actual |
+| Ajuste `com.vidareal.QREVENT.SundayServiceTemplate` (1 fila nueva en `Attribute`) y, si se crea un horario desde la pantalla, 1 fila nueva en `Schedule` | El primer «Guardar plantilla» (después de la ventana, no en ella) | Solo inserta. Nunca modifica ni borra horarios, cupos ni reservas |
 | 11 hotfixes de Rock | Rock 19.9.0 | Corrigen permisos y plantillas Lava de Rock. **El único que borra filas es el 341:** quita hasta 3 reglas de permiso «All Users» que Rock sembró en la API de etiquetas (corrección de seguridad de Spark; nada propio usa esa API). El preflight las cuenta antes |
 
 Todo queda en el respaldo completo del paso C3.
@@ -141,7 +143,8 @@ PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwr
       Manager abre. Recargar todos los kioscos.
 - [ ] **D4. Dar:** donación de Q1 (la teclea Fredy). Boleto con pago + FEL si hay evento de prueba.
 - [ ] **D5. Reservas:** reservar un domingo; crear o editar un especial con «Aparece en la app desde» y comprobar que
-      **las dos reservas conviven**; cancelar las de prueba.
+      **las dos reservas conviven**; cancelar las de prueba. En «Semana normal» abrir **Editar plantilla** y
+      **Cancelar** (no guardar en la ventana): debe listar los horarios de siempre con su capacidad.
 - [ ] **D6.** Wallet (un iPhone actualiza su pase), un correo y un WhatsApp de prueba, alguien de eventos abre la
       administración de sus inscripciones (hotfix 352).
 - [ ] **D7.** `ExceptionLog` desde la línea base de C9: solo el ruido conocido. Comparar con la revisión A2.
@@ -156,6 +159,8 @@ reservas nuevas → **E1**.
 - [ ] **E1 — Solo reservas:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\QREVENT_SundayService_ReservasEspeciales_REVERSA.sql`
       → `SpViejo = 1`; reciclar el pool (`Restart-WebAppPool DefaultAppPool`). La app vuelve a una reserva por persona y
       a la ventana de 6 días. Sin pérdida de datos. Para reactivar: C8 otra vez + reciclar.
+      E1 no toca la plantilla guardada: si solo falla «Editar plantilla», no se usa (sin guardar, la página sigue con la
+      lista del bloque) y se corrige en un despliegue aparte.
 - [ ] **E2 — Todo a la 19.8.1** (decidirlo **temprano**: lo guardado desde C10 se pierde):
   1. `app_offline.htm` y detener sitio y pool.
   2. BD: `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_reversa_restaurar_bd.sql -BaseMaster` → «OK … restaurada», con el
@@ -171,7 +176,9 @@ reservas nuevas → **E1**.
 - [ ] F1. Fredy pone «Aparece en la app desde» a los 4 servicios de Navidad (Configuración Domingos → Servicios
       especiales → Editar).
 - [ ] F2. Primera semana: `ExceptionLog` a diario y la revisión A2 otra vez al domingo siguiente para comparar.
-- [ ] F3. Revisar en prod el horario «Domingo 7:00 h» antes de aplicar la plantilla (en la copia local repite todos los días).
+- [ ] F3. Revisar en prod los horarios «Domingo 7:00 h» (en la copia local repite todos los días; desde el 2026-12-03 la
+      plantilla igual crea solo el domingo y lo avisa) y «Mega Sport Camp» (diario, sin día). Luego **Editar plantilla**:
+      quitar «Mega Sport Camp», revisar capacidades y **Guardar plantilla**.
 - [ ] F4. Con aprobación de Fredy: unir la rama de la actualización a `Produccion_RockRMS_VidaReal_v19.8.1` (o crear la
       rama de producción de la 19.9.0 con el nombre que él elija) y el tag `vidareal-prod-<fecha>`. Registrar en
       `ESTADO_REPO.md`.

@@ -1,6 +1,6 @@
 # QREVENT — Modulo de Check-in con QR (Backend)
 
-Última actualización: 2026-12-02 (servicios especiales: fecha propia en la app, ver la última sección)
+Última actualización: 2026-12-03 (plantilla de horarios guardada por sede, ver la última sección)
 
 ## Que es QREVENT
 
@@ -125,7 +125,8 @@ cierre los slots del domingo anterior; no esta escrito.
 - `CampusId`: ID del campus para filtrar slots activos.
 - `AllowedScheduleIds`: Lista CSV de ScheduleIds permitidos (ej: `7,9,11,13,18`). **Desde 2026-11-20**
   el escaner acepta ademas los slots cuyo Schedule esta en la categoria de servicios especiales
-  (`SundayServiceCapacityAdmin.SpecialServiceCategoryGuid`), sin agregarlos a esta lista.
+  (`SundayServiceCapacityAdmin.SpecialServiceCategoryGuid`), sin agregarlos a esta lista. **Desde 2026-12-03**
+  acepta tambien los horarios de la plantilla guardada de su sede (ver la ultima seccion).
 
 **Block Actions:**
 - `GetActiveSlot()`: Devuelve el slot activo o informacion del proximo horario. El "Proximo: ..." se ordena por la hora real resuelta del iCalendar, no por `ScheduleId`.
@@ -354,7 +355,8 @@ Reemplaza al bloque WebForms legacy (`RockWeb/Blocks/SundayService/SundayService
 **Guardas de seguridad (mismas reglas que el legacy, ahora tambien respaldadas por las CHECK constraints):**
 - Nunca baja la capacidad por debajo de `ReservedCount + HoldCount`.
 - Nunca desactiva un slot con reservas o holds.
-- Solo acepta ScheduleIds del atributo `Allowed Schedule Ids`.
+- Solo acepta ScheduleIds de la plantilla de la sede (desde 2026-12-03: la guardada o, si la sede no ha
+  guardado, el atributo `Allowed Schedule Ids`).
 - Todas las acciones requieren permiso `EDIT` sobre el bloque.
 
 **Block Actions:**
@@ -366,7 +368,8 @@ Reemplaza al bloque WebForms legacy (`RockWeb/Blocks/SundayService/SundayService
 - `CreateSpecialService` y `GetUpcomingSpecialServices` (2026-11-20): servicios especiales, ver la ultima seccion.
 
 **Block Attributes:**
-- `Allowed Schedule Ids`: CSV de ScheduleIds permitidos.
+- `Allowed Schedule Ids`: CSV de ScheduleIds permitidos. Desde 2026-12-03 es solo el respaldo de las sedes
+  que no han guardado su plantilla.
 - `Default Campus Id`: Campus por defecto.
 
 **Registro:** el BlockType se auto-registra al reiniciar Rock via `[Rock.SystemGuid.BlockTypeGuid("54953569-5e80-40ac-90b1-d43d20a2c34d")]`. Sustituir el bloque legacy en la pagina de administracion por este.
@@ -1095,3 +1098,74 @@ reservas por las acciones del bloque: especial nueva `1`, normal nueva `1`, mism
   humo `Dev Tools/Upgrade/19.9.0_humo*.`.
 - Reversa parcial sin pérdida de datos: `Dev Tools/Sql/QREVENT_SundayService_ReservasEspeciales_REVERSA.sql` (ensayada).
   Plan completo: `docs/HANDOFF/upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md`.
+
+## 2026-12-03 — Plantilla de horarios guardada por sede (editor) y un solo día por horario
+
+Contraparte de pantalla: `Rock.JavaScript.Obsidian.Blocks/src/QREVENT/CHANGES.md`, sección del 2026-12-03. Para quien
+configura: `docs/qrevent/MANUAL_RESERVAS_DOMINGOS.md` §3.1 y §4.10. **Sin cambios de base de datos** (ni tablas, ni
+columnas, ni SP, ni scripts): no hay nada que correr.
+
+**Problema.** La plantilla de «Configuración de Domingos» salía del atributo `Allowed Schedule Ids` del bloque: una
+sola lista para todas las sedes, que solo TI podía cambiar, y la capacidad se adivinaba del cupo más reciente. Además
+`Generate` creaba cupos en **todos** los días (BYDAY) del horario: «Domingo 7:00 h», que en la copia local de prueba tiene los siete días
+(modificado el 2026-11-20; falta revisar cómo está en prod), habría creado cupos de lunes a sábado.
+
+**`SundayServiceTemplateStore.cs` (nuevo, estático y público para que lo reutilice un job).**
+- Guarda la plantilla en el System Setting `com.vidareal.QREVENT.SundayServiceTemplate` (Guid fijo
+  `041f8116-8136-4178-8c88-95ab73abf38b`), un JSON con todas las sedes:
+  `{ "version":1, "campuses": { "<CampusId>": { "items":[ { "scheduleId", "dayOfWeek", "capacity", "showInApp" } ],
+  "modifiedDateTime", "modifiedByPersonAliasId" } } }`.
+- `Parse`: tolerante. JSON ilegible = sin plantillas; descarta sede u horario sin Id positivo, día fuera de 0–6,
+  capacidad fuera de 0–100000, horario repetido y sedes que quedan sin horarios (esas vuelven a la lista del bloque).
+- `GetCampus` / `GetScheduleIds( campusId )`: lectura desde la caché de System Settings.
+- `UnionScheduleIds`: une dos listas sin repetir y solo con enteros positivos.
+- `Save( campusId, expectedStamp, personAliasId, buildItems )`: un guardado a la vez (`lock` del proceso; el sitio corre
+  en un solo servidor) y solo si el sello (`modifiedDateTime` de la sede) es el que leyó quien guarda; si no, devuelve
+  `null` y no escribe. `buildItems` se llama dentro del lock y solo si el sello coincide.
+
+**`SundayServiceCapacityAdmin.cs`.**
+- `GetTemplateItems( campusId, out saved )` es el **único** punto que dice qué horarios son de la plantilla de una
+  sede: la guardada o, si la sede nunca guardó, el atributo `Allowed Schedule Ids` (respaldo). Lo usan `GetTemplate`,
+  `SaveTemplate`, `Generate`, `SetScheduleVisibility` y `GetWeeklyMetrics` (orden de los horarios).
+- `ResolveTemplateDay`: el único día en que la plantilla crea un horario = el guardado en la plantilla o, sin él, el
+  **primer** BYDAY del horario en Rock. `Generate` ya no recorre todos los BYDAY; sin día, omite el horario con aviso.
+- Acción nueva `GetTemplate( campusId )` → `TemplateBag`: `isSaved`, `stamp`, `rows` (nombre, día, hora, capacidad,
+  `showInApp`, `warning` si en Rock el horario tiene varios días, otro día o ninguno) y `availableSchedules` (activos
+  de «Service Times», semanales con día y hora; los especiales viven en otra categoría). Sin plantilla guardada la
+  capacidad sale del cupo más reciente (consulta que antes hacía `GetSlots`).
+- Acción nueva `SaveTemplate( campusId, stamp, items )`. Valida sede activa, 1–30 horarios, día 0–6, capacidad
+  0–100000, hora `HH:mm` en los nuevos y sin repetidos (`ValidateTemplateItems`); que cada horario exista, no sea un
+  servicio especial, que uno que entra a la plantilla sea de los que la pantalla ofrece y que el día enviado sea el
+  que resuelve el servidor (no lo elige la pantalla). Un ítem con `scheduleId` 0 pide un horario nuevo: se
+  **reutiliza** el activo de «Service Times» de ese mismo día y hora o se **crea** uno («Domingo 9:30 h»,
+  `RRULE:FREQ=WEEKLY;BYDAY=SU`, 90 min, sin datos de check-in). Sello distinto → HTTP 409 con «Otra persona guardó…».
+- **Nunca** modifica ni borra un `Schedule` existente y **nunca** borra cupos ni reservas: quitar un horario de la
+  plantilla solo hace que «Aplicar plantilla» deje de crearle fechas.
+- `SetScheduleVisibility` ahora rechaza un horario que no esté en la plantilla de la sede (antes no lo revisaba).
+- `GetSlots` ya no devuelve `templateCapacities`; `InitBag` ya no trae `schedules` ni `configError` (un atributo vacío
+  ya no bloquea la página: la sede aparece sin horarios y se le agregan con «Editar plantilla»).
+- Limpieza: `BuildSingleDateICal` → `BuildICal( …, rrule = null )` (lo usan los especiales y los horarios nuevos);
+  `IcalDayToDayOfWeek` → `ICalDayTokens` + `GetICalDays`; `TryParseTime` compartido con `CreateSpecialService`.
+
+**`ReservationScanner.cs`.** `GetAllowedScheduleIds( campusId )` = atributo `Allowed Schedule Ids` del escáner **más**
+los horarios de la plantilla guardada de su sede (`UnionScheduleIds`). Un horario agregado desde la pantalla ya no
+obliga a editar el bloque del escáner. Sin plantilla guardada, igual que antes. `SundayServiceRegistration` (la app)
+no filtra por lista de horarios: no cambió.
+
+**Decisiones y límites.**
+- El System Setting se escribe por otra conexión (`SystemSettings.SetValue`), así que no entra en la transacción de
+  los horarios nuevos: primero se crean los horarios (todos o ninguno) y después se escribe la plantilla, dentro del
+  mismo lock. Si lo segundo fallara, los horarios quedan creados y el siguiente «Guardar» los reutiliza por día y hora.
+- El `lock` es del proceso: con más de un servidor web haría falta otro mecanismo (hoy hay uno).
+- El día guardado manda aunque después alguien cambie los días del horario en Rock; la fila lo avisa.
+- Las filas van de lunes a domingo (como Métricas), ya no en el orden de `DayOfWeek`.
+- Un horario inactivo no se reactiva ni se reutiliza: se crea uno nuevo (puede quedar un nombre repetido en Rock).
+- Pendiente (fase siguiente): job que genere solo las fechas de las próximas semanas leyendo este mismo almacén.
+
+**Pruebas.** `Rock.Tests.VidaReal/Blocks/QREVENT/SundayServiceTemplateTests.cs` (lectura tolerante, unión de horarios
+del escáner, un solo día, nombre e iCal del horario nuevo, validación). Sin BD. Comandos en el `.csproj` del proyecto;
+necesita un `Rock.Blocks.dll` con este cambio en `RockWeb\Bin`.
+
+**Despliegue.** `Rock.Blocks.dll` y `SundayServiceCapacityAdmin.obs.js` van **juntos** (la pantalla anterior espera
+`schedules` en la configuración inicial y la nueva llama a `GetTemplate`). Nada cambia para una sede hasta que alguien
+pulsa «Guardar plantilla».

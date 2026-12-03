@@ -1,6 +1,6 @@
 # QREVENT — Modulo de Check-in con QR (Frontend Obsidian)
 
-Última actualización: 2026-12-02 (ver la última sección)
+Última actualización: 2026-12-03 (ver la última sección)
 
 ## Que es este directorio
 
@@ -1308,3 +1308,36 @@ Contraparte de servidor y BD: `Rock.Blocks/QREVENT/CHANGES.md`, sección del 202
 - Revisión independiente: la tarjeta lleva `:key` por reserva (el traductor congelaba sus textos al cambiar de
   pestaña y podían quedar los datos de otra reserva junto al QR); mensaje propio cuando una sede no tiene otros
   servicios en «Reservar otro servicio».
+
+## 2026-12-03 — SundayServiceCapacityAdmin: plantilla guardada por sede y «Editar plantilla»
+
+Contraparte de servidor: `Rock.Blocks/QREVENT/CHANGES.md`, sección del 2026-12-03. DLL y bundle van juntos.
+
+**`SundayServiceCapacityAdmin.obs` (página 862), tarjeta «Plantilla de horarios»:**
+- Las filas ya no vienen de la configuración inicial (`config.schedules`, quitado junto con `config.configError`):
+  se cargan por sede con `GetTemplate` (`template`, `applyTemplate`, `loadTemplate`) al entrar y al cambiar de sede.
+  Mientras carga: «Cargando la plantilla…»; si falla, aviso con «Reintentar». `loadTemplate` numera sus peticiones
+  (`templateRequest`) para que una respuesta vieja no pise la de la sede actual, y libera `tplBusy` en `finally`.
+- **Modo normal**: igual que antes (casilla de la izquierda, «Visible en la app» al instante, capacidad, opciones,
+  «Aplicar plantilla»), con las filas y capacidades de la plantilla de la sede. Aviso si la sede todavía usa la lista
+  del bloque. Con plantilla guardada, `syncRowsVisibility` ya no pisa `showInApp` con el estado de las fechas
+  existentes: manda lo guardado, y la fila dice «(las fechas nuevas se crean ocultas)» cuando no coincide con lo que
+  se ve. La capacidad que se cambie aquí vale solo para esa aplicación; no se guarda.
+- **Modo edición** (botón «Editar plantilla», `draft`): por fila nombre, día · hora (solo lectura), aviso del
+  servidor (`warning`), «Visible en la app (fechas nuevas)», capacidad y «Quitar». «Agregar horario» con dos caminos:
+  «Elegir uno que ya existe» (`availableToAdd`: lo que manda el servidor menos lo que ya está en la edición) y «Crear
+  horario nuevo» (día + hora; muestra el nombre que tendrá; si Rock ya tiene uno activo de ese día y hora agrega ese).
+  «Guardar plantilla» (`SaveTemplate`, con el `stamp` leído) y «Cancelar» (vuelve a leer la plantilla, así tras un
+  «otra persona guardó» se ve la versión nueva).
+- `draftError` deshabilita «Guardar» (sin horarios, horario sin día, capacidad no entera o fuera de 0–100000); el
+  servidor valida lo mismo. `saveBusy` se libera en `finally` y deshabilita «Guardar», «Cancelar» y «Quitar».
+- Cambiar de sede con la edición abierta la descarta con un aviso; si había un guardado en curso, el aviso dice si la
+  plantilla de la sede anterior se guardó o no, y la respuesta no pisa la pantalla de la sede nueva.
+- `loadSlots()` ya no recibe `fillTemplate`: la capacidad de la plantilla viene de `GetTemplate`, no de `GetSlots`.
+- Textos dinámicos nuevos en `notranslate` (trampa del traductor). Sin timers ni listeners nuevos.
+- CSS: `.caTplEditRows`, `.caTplEditMain`, `.caTplAdd` (flex con salto de línea, cabe en 375 px), `.caTplEditMsg`,
+  `.caTplNotice`, `.caTplRetry`. Reutiliza `caSpForm`, `caChoice`, `caMiniBtn`, `caKeepNote`, `caBadge`.
+
+**Verificación.** `npx vue-tsc --noEmit -p src\QREVENT\tsconfig.json`: 0 errores. No se generó el bundle ni se probó
+en el navegador en esta sesión (el sitio local estaba en uso): falta `npm run build`, copiar DLL + bundle juntos y
+la prueba manual (guardar, agregar existente y nuevo, quitar, dos pestañas a la vez, cambio de sede, 375 px).

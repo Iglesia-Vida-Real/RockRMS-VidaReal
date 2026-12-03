@@ -24,10 +24,6 @@
                         No tienes permiso para administrar la disponibilidad.
                     </NotificationBox>
 
-                    <NotificationBox v-else-if="config.configError" alertType="warning">
-                        {{ config.configError }}
-                    </NotificationBox>
-
                     <div v-else>
                         <!-- ===== Zona 1: Contexto ===== -->
                         <div class="caCard caContext">
@@ -453,22 +449,135 @@
                         <template v-else>
                             <!-- ===== Zona 2: Plantilla ===== -->
                             <div class="caCard">
-                                <div class="caCardTitle">Plantilla de horarios</div>
-                                <div class="caCardSub">
-                                    Define la capacidad de cada horario y aplícala a todas las fechas del rango de arriba.
-                                    La casilla de la izquierda solo elige a qué horarios se aplica la plantilla: <b>no oculta nada</b>.
-                                    Para que un horario no salga en la página de reservas, desmarca su «Visible en la app»: <b>se aplica al instante</b>
-                                    a sus fechas del rango de arriba (de hoy en adelante). Para una sola fecha usa <b>Editar</b> en la lista de abajo.
+                                <div class="caSpHead">
+                                    <div>
+                                        <div class="caCardTitle">Plantilla de horarios</div>
+                                        <div class="caCardSub">
+                                            Los horarios de una semana normal de esta sede. <b>Se guarda por sede</b>: con «Editar plantilla»
+                                            agregas o quitas horarios y fijas su capacidad. «Aplicar plantilla» crea sus fechas en el rango de arriba.
+                                        </div>
+                                    </div>
+                                    <button v-if="template && !draft" type="button" class="caMiniBtn" @click="startEdit">Editar plantilla</button>
                                 </div>
 
-                                <div class="caTplHeader">☑ = aplicar la plantilla a este horario</div>
+                                <div v-if="tplBusy" class="caMuted caSmall">Cargando la plantilla…</div>
+
+                                <NotificationBox v-else-if="tplError" alertType="danger">
+                                    <span class="notranslate">{{ tplError }}</span>
+                                    <button type="button" class="caMiniBtn caTplRetry" @click="loadTemplate">Reintentar</button>
+                                </NotificationBox>
+
+                                <!-- Modo edición: lo que se guarda como plantilla de la sede -->
+                                <div v-else-if="draft" class="caSpForm">
+                                    <div class="caSpFormTitle">Editar plantilla</div>
+                                    <div class="caSpHint">
+                                        El día y la hora vienen del horario de Rock: para cambiar la hora de un horario existente se crea uno nuevo
+                                        (quita el anterior y agrega el nuevo). Quitar un horario no borra sus fechas ni sus reservas: solo deja de crearse.
+                                    </div>
+
+                                    <div class="caTplRows caTplEditRows">
+                                        <div v-for="row in draft" :key="row.key" class="caTplRow">
+                                            <div class="caTplEditMain">
+                                                <span class="caTplName notranslate">{{ row.name }}</span>
+                                                <span v-if="!row.scheduleId" class="caBadge caBadgeSpecial">Nuevo</span>
+                                                <span class="caTplMeta notranslate">{{ row.dayText }}<template v-if="row.timeText"> · {{ row.timeText }}</template></span>
+                                                <span v-if="row.warning" class="caKeepNote notranslate">{{ row.warning }}</span>
+                                            </div>
+
+                                            <div class="caTplRight">
+                                                <label class="caCheck caCheckSm" title="Si lo desmarcas, las fechas nuevas de este horario se crean ocultas en la página de reservas. Las fechas que ya existen se cambian con «Visible en la app», fuera de la edición.">
+                                                    <input type="checkbox" v-model="row.showInApp" :disabled="!config.doorColumnReady" />
+                                                    <span>Visible en la app <span class="caMuted">(fechas nuevas)</span></span>
+                                                </label>
+                                                <div class="caTplCap">
+                                                    <span class="caTplCapLabel">Capacidad</span>
+                                                    <input type="number" min="0" :max="maxCapacity" step="1" v-model.number="row.capacity" class="caInput caCapInput" />
+                                                </div>
+                                                <button type="button" class="caMiniBtn" :disabled="saveBusy" @click="removeDraftRow(row.key)">Quitar</button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="caSpSection">
+                                        <div class="caSpQ">Agregar horario</div>
+                                        <div class="caChoice" role="group">
+                                            <button type="button" class="caChoiceBtn" :class="{ isActive: addMode === 'existing' }" @click="setAddMode('existing')">Elegir uno que ya existe</button>
+                                            <button type="button" class="caChoiceBtn" :class="{ isActive: addMode === 'new' }" @click="setAddMode('new')">Crear horario nuevo</button>
+                                        </div>
+
+                                        <template v-if="addMode === 'existing'">
+                                            <div v-if="availableToAdd.length === 0" class="caSpHint">
+                                                No quedan horarios semanales activos de Rock («Service Times») por agregar. Usa «Crear horario nuevo».
+                                            </div>
+                                            <div v-else class="caTplAdd">
+                                                <div class="caField">
+                                                    <label class="caLabel">Horario de Rock</label>
+                                                    <select v-model.number="addScheduleId" class="caSelect notranslate">
+                                                        <option :value="0" disabled>Selecciona…</option>
+                                                        <option v-for="s in availableToAdd" :key="s.id" :value="s.id">{{ s.name }} ({{ s.dayText }} · {{ s.timeText }})</option>
+                                                    </select>
+                                                </div>
+                                                <button type="button" class="caMiniBtn caMiniBtnSave" :disabled="!addScheduleId" @click="addExisting">Agregar</button>
+                                            </div>
+                                        </template>
+
+                                        <template v-else-if="addMode === 'new'">
+                                            <div class="caTplAdd">
+                                                <div class="caField">
+                                                    <label class="caLabel">Día</label>
+                                                    <select v-model.number="newDay" class="caSelect">
+                                                        <option v-for="d in weekDays" :key="d" :value="d">{{ dayNames[d] }}</option>
+                                                    </select>
+                                                </div>
+                                                <div class="caField">
+                                                    <label class="caLabel">Hora de inicio</label>
+                                                    <input type="time" v-model="newTime" step="300" class="caInput" />
+                                                </div>
+                                                <button type="button" class="caMiniBtn caMiniBtnSave" :disabled="!newTime" @click="addNew">Agregar</button>
+                                            </div>
+                                            <div class="caSpHint">
+                                                <template v-if="newName">Se llamará <b class="notranslate">«{{ newName }}»</b>. </template>Si en Rock ya existe un horario activo de ese día y hora, se usa ese; si no, se crea al guardar.
+                                            </div>
+                                        </template>
+
+                                        <div v-if="addError" class="caSpError notranslate">{{ addError }}</div>
+                                    </div>
+
+                                    <div v-if="draftError" class="caSpSummaryMissing caTplEditMsg notranslate">{{ draftError }}</div>
+                                    <NotificationBox v-if="saveError" alertType="danger" class="caGenResult">
+                                        <span class="notranslate">{{ saveError }}</span>
+                                    </NotificationBox>
+
+                                    <div class="caSpActions caTplEditMsg">
+                                        <RockButton btnType="primary" :disabled="saveBusy || !!draftError" @click="saveTemplate">
+                                            <span class="notranslate">{{ saveBusy ? "Guardando…" : "Guardar plantilla" }}</span>
+                                        </RockButton>
+                                        <button type="button" class="caMiniBtn" :disabled="saveBusy" @click="cancelEdit">Cancelar</button>
+                                    </div>
+                                </div>
+
+                                <!-- Modo normal: aplicar la plantilla al rango -->
+                                <template v-else-if="template">
+                                <NotificationBox v-if="tplNotice" alertType="success" class="caTplNotice">
+                                    <span class="notranslate">{{ tplNotice }}</span>
+                                </NotificationBox>
+
+                                <div v-if="!template.isSaved" class="caSpHint caTplNotice">
+                                    Esta sede todavía usa la lista de horarios configurada en el bloque. La primera vez que pulses «Guardar plantilla»
+                                    (dentro de «Editar plantilla») queda guardada para esta sede.
+                                </div>
+
+                                <div v-if="templateRows.length === 0" class="caEmpty">
+                                    Esta sede no tiene horarios en su plantilla. Usa «Editar plantilla» para agregarlos.
+                                </div>
+                                <div v-else class="caTplHeader">☑ = aplicar la plantilla a este horario · «Visible en la app» se aplica al instante</div>
 
                                 <div class="caTplRows">
                                     <div v-for="row in templateRows" :key="row.scheduleId" class="caTplRow" :class="{ isOff: !row.include }">
                                         <label class="caTplToggle">
                                             <input type="checkbox" v-model="row.include" />
-                                            <span class="caTplName">{{ row.name }}</span>
-                                            <span class="caTplMeta">{{ row.dayText }}<template v-if="row.timeText"> · {{ row.timeText }}</template></span>
+                                            <span class="caTplName notranslate">{{ row.name }}</span>
+                                            <span class="caTplMeta notranslate">{{ row.dayText }}<template v-if="row.timeText"> · {{ row.timeText }}</template></span>
                                         </label>
 
                                         <div class="caTplRight">
@@ -480,6 +589,7 @@
                                                        @change="onRowVisibilityChange(row, $event)" />
                                                 <span>Visible en la app</span>
                                                 <span v-if="rowVisibility(row).hidden > 0" class="caMuted notranslate">({{ rowVisibility(row).hidden }} oculta{{ rowVisibility(row).hidden === 1 ? "" : "s" }})</span>
+                                                <span v-else-if="!row.showInApp && rowVisibility(row).total > 0" class="caMuted">(las fechas nuevas se crean ocultas)</span>
                                             </label>
                                             <div class="caTplCap">
                                                 <span class="caTplCapLabel">Capacidad</span>
@@ -513,6 +623,7 @@
                                         <li v-if="genResult.warnings.length > 8">… y {{ genResult.warnings.length - 8 }} advertencias más.</li>
                                     </ul>
                                 </NotificationBox>
+                                </template>
                             </div>
 
                             <!-- ===== Zona 3: Disponibilidad actual ===== -->
@@ -626,19 +737,35 @@ import { useConfigurationValues, useInvokeBlockAction } from "@Obsidian/Utility/
 
 type OptionBag = { value: number; text: string };
 
+/** Un horario de Rock visto por la plantilla (también los que se le pueden agregar). */
 type ScheduleBag = {
     id: number;
     name: string;
+    /** Único día en que la plantilla lo crea (0 = domingo … 6 = sábado); -1 = sin día. */
     dayOfWeek: number;
     dayText: string;
     timeText: string;
+    /** Aviso del servidor si en Rock el horario tiene varios días, otro día o ninguno. */
+    warning: string | null;
+};
+
+type TemplateRowBag = ScheduleBag & { capacity: number; showInApp: boolean };
+
+/** Plantilla de una sede: la guardada o, si la sede nunca guardó, la del atributo del bloque. */
+type TemplateBag = {
+    campusId: number;
+    isSaved: boolean;
+    /** Sello de concurrencia: se devuelve tal cual al guardar. */
+    stamp: string;
+    rows: TemplateRowBag[];
+    availableSchedules: ScheduleBag[];
+    /** Solo al guardar. */
+    message: string | null;
 };
 
 type InitBag = {
     notAuthorized: boolean;
-    configError: string | null;
     campuses: OptionBag[];
-    schedules: ScheduleBag[];
     defaultCampusId: number;
     startDate: string;
     endDate: string;
@@ -722,11 +849,15 @@ type TemplateRow = {
     dayOfWeek: number;
     dayText: string;
     timeText: string;
+    warning: string | null;
     include: boolean;
     capacity: number;
     /** false = los horarios que cree la plantilla no aparecen en la app de reservas. */
     showInApp: boolean;
 };
+
+/** Fila de la plantilla mientras se edita. scheduleId 0 = horario nuevo (se crea o se reutiliza al guardar). */
+type DraftRow = Omit<TemplateRow, "include"> & { key: number };
 
 const config = useConfigurationValues<InitBag>();
 const invokeBlockAction = useInvokeBlockAction();
@@ -783,16 +914,9 @@ const rangeEnd = computed<string>({
     set: v => { if (activeTab.value === "Métricas") metricsEndDate.value = v; else endDate.value = v; }
 });
 
-const templateRows = ref<TemplateRow[]>((config.schedules || []).map(s => ({
-    scheduleId: s.id,
-    name: s.name,
-    dayOfWeek: s.dayOfWeek,
-    dayText: s.dayText,
-    timeText: s.timeText,
-    include: true,
-    capacity: 0,
-    showInApp: true
-})));
+/** Plantilla de la sede elegida (GetTemplate); null mientras no se haya cargado. */
+const template = ref<TemplateBag | null>(null);
+const templateRows = ref<TemplateRow[]>([]);
 
 const overwriteCapacity = ref<boolean>(true);
 const deactivateOthers = ref<boolean>(false);
@@ -1188,7 +1312,7 @@ onBeforeUnmount(() => {
 
 // ---- Carga de slots ----
 
-async function loadSlots(fillTemplate: boolean): Promise<void> {
+async function loadSlots(): Promise<void> {
     if (!campusId.value || !parseIso(startDate.value) || !parseIso(endDate.value)) {
         return;
     }
@@ -1197,7 +1321,7 @@ async function loadSlots(fillTemplate: boolean): Promise<void> {
     slotsError.value = "";
 
     try {
-        const res = await invokeBlockAction<{ days: DaySlotsBag[]; templateCapacities: Record<number, number> }>("GetSlots", {
+        const res = await invokeBlockAction<{ days: DaySlotsBag[] }>("GetSlots", {
             bag: { campusId: campusId.value, startDate: startDate.value, endDate: endDate.value }
         });
 
@@ -1211,16 +1335,6 @@ async function loadSlots(fillTemplate: boolean): Promise<void> {
             ...d,
             slots: (d.slots || []).map(s => ({ ...s, draftCapacity: s.capacity }))
         }));
-
-        if (fillTemplate) {
-            const caps = res.data.templateCapacities || {};
-            for (const row of templateRows.value) {
-                const cap = caps[row.scheduleId];
-                if (typeof cap === "number") {
-                    row.capacity = cap;
-                }
-            }
-        }
     }
     catch {
         slotsError.value = "Error cargando la disponibilidad.";
@@ -1233,15 +1347,15 @@ async function loadSlots(fillTemplate: boolean): Promise<void> {
 
 watch(campusId, () => {
     genResult.value = null;
-    void loadSlots(true);
+    void loadSlots();
 });
 
 watch([startDate, endDate], () => {
-    void loadSlots(false);
+    void loadSlots();
 });
 
 if (campusId.value) {
-    void loadSlots(true);
+    void loadSlots();
 }
 
 // ---- Aplicar plantilla ----
@@ -1287,7 +1401,7 @@ async function generate(): Promise<void> {
             warnings
         };
 
-        await loadSlots(false);
+        await loadSlots();
     }
     catch {
         genResult.value = { kind: "warning", summary: "Error aplicando la plantilla.", warnings: [] };
@@ -1322,15 +1436,282 @@ function rowVisibility(row: TemplateRow): { total: number; hidden: number; allVi
     return { total, hidden, allVisible: total === 0 ? row.showInApp : hidden === 0, mixed: hidden > 0 && hidden < total };
 }
 
-/** La casilla de la plantilla sigue el estado real: así «Aplicar plantilla» crea las fechas nuevas igual. */
-watch(days, () => {
+/**
+ * Sin plantilla guardada, «visible» de cada fila sigue el estado real de sus fechas: así «Aplicar plantilla»
+ * crea las fechas nuevas igual. Con plantilla guardada manda lo guardado («Visible en la app (fechas nuevas)»).
+ */
+function syncRowsVisibility(): void {
+    if (template.value?.isSaved) {
+        return;
+    }
     for (const row of templateRows.value) {
         const v = rowVisibility(row);
         if (v.total > 0) {
             row.showInApp = v.allVisible;
         }
     }
+}
+
+watch(days, syncRowsVisibility);
+
+// ---- Plantilla de la sede: carga y editor ----
+
+/** Mismo tope que el servidor (SundayServiceTemplateStore.MaxCapacity), que vuelve a validar. */
+const maxCapacity = 100000;
+const dayNames = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+/** Orden del selector de día: de lunes a domingo. */
+const weekDays = [1, 2, 3, 4, 5, 6, 0];
+
+const tplBusy = ref<boolean>(false);
+const tplError = ref<string>("");
+/** Resultado del último «Guardar plantilla». */
+const tplNotice = ref<string>("");
+let templateRequest = 0;
+
+/** null = modo normal; lista = modo edición (copia de trabajo que solo se guarda con «Guardar plantilla»). */
+const draft = ref<DraftRow[] | null>(null);
+const saveBusy = ref<boolean>(false);
+const saveError = ref<string>("");
+const addMode = ref<"" | "existing" | "new">("");
+const addScheduleId = ref<number>(0);
+const newDay = ref<number>(0);
+const newTime = ref<string>("");
+const addError = ref<string>("");
+let draftKey = 0;
+
+function applyTemplate(bag: TemplateBag): void {
+    template.value = bag;
+    templateRows.value = (bag.rows || []).map(r => ({
+        scheduleId: r.id,
+        name: r.name,
+        dayOfWeek: r.dayOfWeek,
+        dayText: r.dayText,
+        timeText: r.timeText,
+        warning: r.warning,
+        include: true,
+        capacity: r.capacity,
+        showInApp: r.showInApp
+    }));
+    syncRowsVisibility();
+}
+
+/** Carga la plantilla de la sede elegida. Descarta la edición en curso: es de la sede anterior o quedó vieja. */
+async function loadTemplate(): Promise<void> {
+    const request = ++templateRequest;
+    draft.value = null;
+    tplNotice.value = "";
+    tplError.value = "";
+
+    if (!campusId.value) {
+        tplBusy.value = false;
+        return;
+    }
+
+    tplBusy.value = true;
+    try {
+        const res = await invokeBlockAction<TemplateBag>("GetTemplate", { campusId: campusId.value });
+        if (request !== templateRequest) {
+            return;
+        }
+        if (res.isSuccess && res.data) {
+            applyTemplate(res.data);
+        }
+        else {
+            tplError.value = res.errorMessage || "No se pudo cargar la plantilla.";
+        }
+    }
+    catch {
+        if (request === templateRequest) {
+            tplError.value = "Error cargando la plantilla.";
+        }
+    }
+    finally {
+        if (request === templateRequest) {
+            tplBusy.value = false;
+        }
+    }
+}
+
+watch(campusId, () => {
+    // Con un guardado en curso no se avisa aquí: saveTemplate dice cómo terminó.
+    if (draft.value && !saveBusy.value) {
+        showToast("danger", "Cambiaste de sede: se descartaron los cambios sin guardar de la plantilla.");
+    }
+    // La plantilla es por sede: las filas de la anterior no deben quedar a la vista ni poder aplicarse.
+    template.value = null;
+    templateRows.value = [];
+    void loadTemplate();
 });
+
+if (campusId.value) {
+    void loadTemplate();
+}
+
+function setAddMode(mode: "existing" | "new"): void {
+    addMode.value = mode;
+    addError.value = "";
+}
+
+function startEdit(): void {
+    draft.value = templateRows.value.map(r => ({
+        key: ++draftKey,
+        scheduleId: r.scheduleId,
+        name: r.name,
+        dayOfWeek: r.dayOfWeek,
+        dayText: r.dayText,
+        timeText: r.timeText,
+        warning: r.warning,
+        capacity: r.capacity,
+        showInApp: r.showInApp
+    }));
+    addMode.value = "";
+    addScheduleId.value = 0;
+    newTime.value = "";
+    addError.value = "";
+    saveError.value = "";
+    tplNotice.value = "";
+}
+
+/** Vuelve a leer la plantilla: así, tras un «otra persona guardó», se ve la versión nueva. */
+function cancelEdit(): void {
+    void loadTemplate();
+}
+
+function removeDraftRow(key: number): void {
+    draft.value = (draft.value || []).filter(r => r.key !== key);
+}
+
+/** Horarios de Rock que todavía no están en la edición. */
+const availableToAdd = computed<ScheduleBag[]>(() =>
+    (template.value?.availableSchedules || []).filter(s => !(draft.value || []).some(r => r.scheduleId === s.id)));
+
+function addScheduleToDraft(s: ScheduleBag): void {
+    draft.value?.push({
+        key: ++draftKey,
+        scheduleId: s.id,
+        name: s.name,
+        dayOfWeek: s.dayOfWeek,
+        dayText: s.dayText,
+        timeText: s.timeText,
+        warning: s.warning,
+        capacity: 0,
+        showInApp: true
+    });
+}
+
+function addExisting(): void {
+    const s = availableToAdd.value.find(x => x.id === addScheduleId.value);
+    if (s) {
+        addScheduleToDraft(s);
+        addScheduleId.value = 0;
+    }
+}
+
+/** «Domingo 9:30 h»: mismo nombre que arma el servidor (BuildTemplateScheduleName). */
+const newName = computed<string>(() => {
+    const min = timeToMinutes(newTime.value);
+    return min === null ? "" : `${dayNames[newDay.value]} ${minutesToText(min)} h`;
+});
+
+function addNew(): void {
+    const min = timeToMinutes(newTime.value);
+    if (min === null || !draft.value) {
+        return;
+    }
+
+    const timeText = minutesToInput(min);
+    const same = (x: { dayOfWeek: number; timeText: string }): boolean => x.dayOfWeek === newDay.value && x.timeText === timeText;
+
+    const inDraft = draft.value.find(same);
+    if (inDraft) {
+        addError.value = `Ese día y hora ya están en la plantilla: «${inDraft.name}».`;
+        return;
+    }
+
+    // Misma regla que el servidor: si Rock ya tiene un horario activo de ese día y hora, se usa ese.
+    const existing = availableToAdd.value.find(same);
+    if (existing) {
+        addScheduleToDraft(existing);
+    }
+    else {
+        draft.value.push({
+            key: ++draftKey,
+            scheduleId: 0,
+            name: newName.value,
+            dayOfWeek: newDay.value,
+            dayText: dayNames[newDay.value].toLowerCase(),
+            timeText,
+            warning: null,
+            capacity: 0,
+            showInApp: true
+        });
+    }
+
+    newTime.value = "";
+    addError.value = "";
+}
+
+/** Lo que impide guardar; "" = se puede. El servidor valida lo mismo (ValidateTemplateItems). */
+const draftError = computed<string>(() => {
+    const rows = draft.value || [];
+    if (rows.length === 0) {
+        return "Agrega al menos un horario.";
+    }
+    if (rows.some(r => r.dayOfWeek < 0)) {
+        return "Quita los horarios sin día: no se pueden generar.";
+    }
+    if (rows.some(r => !Number.isInteger(r.capacity) || r.capacity < 0 || r.capacity > maxCapacity)) {
+        return `La capacidad de cada horario debe ser un número entero entre 0 y ${maxCapacity}.`;
+    }
+    return "";
+});
+
+async function saveTemplate(): Promise<void> {
+    if (saveBusy.value || !draft.value || draftError.value) {
+        return;
+    }
+
+    const savingCampusId = campusId.value;
+    saveBusy.value = true;
+    saveError.value = "";
+
+    try {
+        const res = await invokeBlockAction<TemplateBag>("SaveTemplate", {
+            bag: {
+                campusId: savingCampusId,
+                stamp: template.value?.stamp ?? "",
+                items: draft.value.map(r => ({
+                    scheduleId: r.scheduleId,
+                    dayOfWeek: r.dayOfWeek,
+                    time: r.scheduleId ? null : r.timeText,
+                    capacity: r.capacity,
+                    showInApp: r.showInApp
+                }))
+            }
+        });
+
+        // Si mientras tanto se cambió de sede, la pantalla ya muestra otra plantilla: no se pisa.
+        if (savingCampusId !== campusId.value) {
+            showToast(res.isSuccess ? "success" : "danger", res.isSuccess ? "La plantilla de la sede anterior se guardó." : "La plantilla de la sede anterior no se guardó.");
+            return;
+        }
+
+        if (!res.isSuccess || !res.data) {
+            saveError.value = res.errorMessage || "No se pudo guardar la plantilla.";
+            return;
+        }
+
+        applyTemplate(res.data);
+        draft.value = null;
+        tplNotice.value = res.data.message || "Plantilla guardada.";
+    }
+    catch {
+        saveError.value = "Error guardando la plantilla.";
+    }
+    finally {
+        saveBusy.value = false;
+    }
+}
 
 async function onRowVisibilityChange(row: TemplateRow, ev: Event): Promise<void> {
     const input = ev.target as HTMLInputElement;
@@ -1361,7 +1742,7 @@ async function onRowVisibilityChange(row: TemplateRow, ev: Event): Promise<void>
     finally {
         visBusy.value = 0;
         // Recarga en cualquier caso: la casilla vuelve a mostrar el estado real.
-        await loadSlots(false);
+        await loadSlots();
         void loadUpcomingSpecials();
     }
 }
@@ -1627,7 +2008,7 @@ async function saveEditor(s: SlotBag): Promise<void> {
             closeEditor(s.slotId);
             showToast("success", "Cambios guardados.");
             void loadUpcomingSpecials();
-            void loadSlots(false);
+            void loadSlots();
         }
         else {
             showToast("danger", res.data?.message || res.errorMessage || "No se pudo guardar.");
@@ -1651,7 +2032,7 @@ async function toggleFromList(slot: SlotBag): Promise<void> {
 async function toggleFromUpcoming(slot: SlotBag): Promise<void> {
     await toggleActive(slot);
     void loadUpcomingSpecials();
-    void loadSlots(false);
+    void loadSlots();
 }
 
 // ---- Formulario «Nuevo servicio especial» ----
@@ -1928,7 +2309,7 @@ async function createSpecial(): Promise<void> {
     finally {
         formBusy.value = false;
         void loadUpcomingSpecials();
-        void loadSlots(false);
+        void loadSlots();
     }
 }
 
@@ -2655,6 +3036,16 @@ onBeforeUnmount(() => {
 .caEditorInList { margin-top: 4px; }
 .caEditorFields { display: grid; grid-template-columns: repeat(4, minmax(0, 170px)); gap: 12px; align-items: end; }
 .caEditorActions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+/* ===== Editor de la plantilla (2026-12-03) ===== */
+.caTplEditRows { margin-top: 12px; }
+.caTplEditMain { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; min-width: 0; }
+.caTplEditMain .caKeepNote { flex-basis: 100%; }
+.caTplAdd { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 10px; }
+.caTplAdd .caField { flex: 1 1 150px; max-width: 320px; }
+.caTplEditMsg { margin-top: 12px; }
+.caTplNotice { margin: 0 0 10px; }
+.caTplRetry { margin-left: 10px; }
 
 @media (max-width: 720px) {
     .caSpFields, .caSpFields:has(.caFieldWide), .caEditorFields { grid-template-columns: 1fr 1fr; max-width: none; }
