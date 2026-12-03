@@ -43,6 +43,17 @@
 > (`664449eae8`, nunca subido) se quitó de ella el 2026-12-03 (`git branch -f` al estado de `origin`, `464d447ba4`):
 > el mismo commit sigue en la rama de la actualización (merge `4360a1ff90`).
 >
+> **2026-12-03 (noche) — dónde quedamos.** Commits **locales sin subir** (push solo con OK de Fredy): `be4aefeeb5`
+> (la 19.10 no ha salido: se sigue con la 19.9.0), `40910c44f1` (escáneres: mensaje claro sin https) y `6e4e4958fa`
+> (**plan 19.9.0 APROBADO por Fredy el 2026-12-03**), más este. Para retomar:
+> 1. Fredy decide si se agrega a `Dev Tools/Upgrade/19.9.0_reversa_restaurar_bd.sql` un candado contra respaldos viejos:
+>    A5 (ensayo) y C3 (ventana) escriben el mismo `Rock18_antes_19.9.0.bak` y la reversa solo exige que esté en msdb,
+>    no su antigüedad. Si C3 no se completara, E2 podría restaurar el del ensayo (días de datos perdidos). Hoy lo evita
+>    solo la regla «sin el OK de C3 no se sigue». Si se agrega: probarlo en local antes de la fase A.
+> 2. Fase A en prod (Fredy ejecuta, Claude revisa): pasos A1–A5 del plan §4. Las 7 herramientas quedaron copiadas en
+>    `Desktop\fase_A_19.9.0\herramientas` de la PC de desarrollo; los resultados van al paquete de handoff privado
+>    (`05_RESULTADOS_UPGRADE_19.9.0`), nunca al repo. Luego A6 (ir / no ir), kit y ventana antes del 2026-12-18.
+>
 > **2026-12-03 (cierre del día) — dónde quedamos.** Todo subido con el OK de Fredy: `origin/Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`
 > = `433db802e0` (la rama de producción no se subió ni se cambió: `464d447ba4`). Desarrollo de reservas **terminado y
 > probado en local** (`upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`): servicio normal + una reserva por cada fecha especial
