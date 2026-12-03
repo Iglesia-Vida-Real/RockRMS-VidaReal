@@ -2,8 +2,8 @@
 
 Para quien configura las reservas de los servicios (administración, ministerio, TI). Cubre lo de siempre y las
 funciones nuevas de noviembre de 2026: **servicios especiales**, **horario de la puerta por servicio** y
-**visible en la app**; y la de diciembre: la **plantilla de horarios guardada por sede** («Editar plantilla», §3.1 y
-§4.10). Resumen corto: `GUIA_RESERVAS_DOMINGOS.md`. Detalle técnico: `Rock.Blocks/QREVENT/CHANGES.md`.
+**visible en la app**; y las de diciembre: la **plantilla de horarios guardada por sede** («Editar plantilla», §3.1 y
+§4.10) y el **trabajo nocturno que crea solo las fechas de las próximas semanas** (§4.11). Resumen corto: `GUIA_RESERVAS_DOMINGOS.md`. Detalle técnico: `Rock.Blocks/QREVENT/CHANGES.md`.
 
 ---
 
@@ -145,6 +145,9 @@ los servicios especiales.
 3. Pulsa **Aplicar plantilla**. El aviso dice cuántos servicios creó o actualizó.
 4. Revisa la lista: cada fecha con sus servicios y «Puerta …» como siempre.
 
+Con el trabajo nocturno activo (§4.11), las próximas 8 semanas de las sedes con plantilla guardada se crean solas:
+este paso queda para abrir más adelante que eso, para una sede sin plantilla guardada o para aplicar un cambio ya.
+
 ### 4.2 Cambiar los lugares o la puerta de un servicio de una fecha
 
 1. 862 → **Semana normal** → rango que incluya la fecha.
@@ -227,7 +230,8 @@ Para cuando una sede abre un servicio nuevo cada semana, deja de tener uno o cam
    guardó su plantilla se puede guardar tal cual. El aviso verde confirma y dice si se creó un horario en Rock.
    **Cancelar** descarta los cambios; si los hay, pide confirmación.
 6. Para que el horario nuevo tenga fechas: elige el rango y pulsa **Aplicar plantilla** (§4.1). Guardar la
-   plantilla **no** crea fechas por sí solo.
+   plantilla **no** crea fechas por sí solo. Con el trabajo nocturno activo (§4.11) las fechas de las próximas 8
+   semanas aparecen solas a la mañana siguiente; «Aplicar plantilla» sirve si las quieres ya.
 
 Notas:
 
@@ -239,6 +243,37 @@ Notas:
 - Si cambias de sede con la edición abierta, los cambios sin guardar se descartan (sale un aviso).
 - Un horario creado así queda en Rock en Administración → General → Horarios, categoría «Service Times». No
   borrarlo ni cambiarle el día o la hora desde ahí (§7).
+
+### 4.11 Las fechas de las próximas semanas se crean solas (trabajo nocturno)
+
+Desde diciembre de 2026 hay un trabajo programado de Rock, «Reservas: crear cupos de las próximas semanas», que
+corre cada noche (3:00). **Funciona cuando TI lo crea y lo activa** (Administración → Trabajos programados); hasta
+entonces todo sigue como antes.
+
+**Qué hace.** Para cada sede **con plantilla guardada**, revisa las próximas **8 semanas** (de mañana en adelante) y
+crea las fechas que falten de cada horario de la plantilla, con la capacidad de la plantilla y la puerta normal.
+
+**Qué no hace.**
+
+- **No toca una sede que no ha guardado su plantilla.** Para que entre: «Editar plantilla» → «Guardar plantilla»
+  (§4.10).
+- **No cambia nada que ya exista**: no cambia la capacidad ni la puerta de una fecha creada, **no reactiva** una
+  fecha que desactivaste (se queda desactivada) y nunca desactiva ni borra.
+- **No crea horarios normales en un día que tiene un servicio especial activo** (igual que «Aplicar plantilla»).
+- No crea servicios especiales: esos se siguen creando a mano (§4.3).
+
+**Visible en la app.** La fecha nueva nace como la **fecha más reciente** de ese horario: si esa está oculta, la
+nueva nace oculta; si no, visible. Si quieres un horario oculto «hasta nuevo aviso», ocúltalo con un rango que
+llegue hasta su última fecha creada (botón 3 meses).
+
+**«Aplicar plantilla» sigue para los cambios:** cambiar la capacidad de fechas que ya existen («Sobrescribir la
+capacidad»), reactivar, desactivar lo que ya no está en la plantilla, abrir más de 8 semanas o no esperar a la noche.
+
+**Cómo saber qué hizo (TI).** Administración → Trabajos programados → el trabajo → último resultado: una línea por
+sede («Punto X: 12 cupos creados (del 04/12 al 28/01).» o «sin cambios»). Si queda en **Warning**, el resultado
+dice qué horario de la plantilla se omitió y por qué (ya no existe o está inactivo en Rock, no tiene día, o su
+capacidad es 0): se corrige en «Editar plantilla». Si queda en **Exception**, una sede falló y no se le creó nada
+esa noche (las demás sí): avisar a TI. El número de semanas es el ajuste «Semanas adelante» del trabajo (1 a 26).
 
 ---
 
@@ -266,7 +301,11 @@ Notas:
 | Sale un aviso azul «falta preparar la base de datos» | TI debe correr `Dev Tools/Sql/QREVENT_SundayService_SlotSettings.sql`. Mientras tanto todo funciona con lo normal (15 min / 1 h 20 min, todo visible) |
 | El nombre del especial no acepta una hora | La hora se agrega sola; escribe solo el nombre |
 | «La puerta no puede abrir después de la hora de inicio» | La apertura debe ser a la hora de inicio o antes (hasta 3 h antes) |
-| Agregué un horario a la plantilla y no sale en la app | Guardar la plantilla no crea fechas: elige el rango y pulsa **Aplicar plantilla** (§4.10, paso 6) |
+| Agregué un horario a la plantilla y no sale en la app | Guardar la plantilla no crea fechas: elige el rango y pulsa **Aplicar plantilla** (§4.10, paso 6), o espera a la mañana siguiente si el trabajo nocturno está activo (§4.11) |
+| Desactivé una fecha y tengo miedo de que el trabajo nocturno la vuelva a crear | No lo hace: lo que ya existe, activo o desactivado, no se toca (§4.11) |
+| Cambié la capacidad en la plantilla y las fechas ya creadas siguen con la anterior | El trabajo nocturno solo usa la capacidad nueva en las fechas que crea. Para las que ya existen: **Aplicar plantilla** con «Sobrescribir la capacidad» |
+| Las fechas nuevas de un horario aparecen ocultas (o visibles) sin que nadie las tocara | Nacen como la fecha más reciente de ese horario. Corrígelo con «Visible en la app» y un rango que llegue hasta la última fecha (§4.11) |
+| Una sede no recibe fechas nuevas por la noche | Esa sede no ha guardado su plantilla (§4.10), o el trabajo está inactivo o en error: que TI revise Trabajos programados (§4.11) |
 | Quité un horario de la plantilla y sus fechas siguen saliendo | Quitar solo deja de crear fechas nuevas. Las que ya existen se ocultan o desactivan (§4.6, §4.7) |
 | Al editar, la fila dice «En Rock este horario también tiene otros días…» o «…ya no es de domingo…» | Es una nota, no un error: aquí solo se usa el día que dice la nota |
 | La fila dice «Este horario no tiene día en Rock: quítalo de la plantilla» | Ese horario no es semanal y no deja guardar: quítalo y agrega uno con su día y hora |

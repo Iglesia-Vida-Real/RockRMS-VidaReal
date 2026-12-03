@@ -66,6 +66,21 @@ Para saber:
   revisa los horarios y pulsa «Guardar plantilla».
 - Si sale «Otra persona guardó la plantilla…»: **Cancelar** y repetir el cambio.
 
+### Las próximas semanas se crean solas (trabajo nocturno)
+
+Cuando TI lo activa (Administración → Trabajos programados → «Reservas: crear cupos de las próximas semanas»), cada
+noche Rock crea las fechas que falten de las **próximas 8 semanas** según la plantilla guardada de cada sede.
+
+- **Solo actúa en las sedes con plantilla guardada.** Una sede que no ha pulsado «Guardar plantilla» no se toca.
+- **Solo crea lo que falta.** No cambia la capacidad ni la puerta de una fecha que ya existe, no reactiva una fecha
+  desactivada y nunca desactiva ni borra.
+- **No crea horarios normales en un día con servicio especial activo.**
+- La fecha nueva nace visible u oculta en la app igual que la **fecha más reciente** de ese horario.
+- **«Aplicar plantilla» sigue para los cambios**: sobrescribir capacidades, reactivar, desactivar lo que ya no está
+  en la plantilla, abrir más de 8 semanas o no esperar a la noche.
+
+Detalle y cómo leer el resultado del trabajo: manual §4.11.
+
 ## Pestaña «Servicios especiales» (Nochebuena, Año Nuevo, un domingo distinto)
 
 Botón **+ Nuevo servicio especial** y responde:

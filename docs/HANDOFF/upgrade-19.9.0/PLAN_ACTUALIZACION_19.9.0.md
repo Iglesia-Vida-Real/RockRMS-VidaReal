@@ -23,6 +23,7 @@ lecciones (`../GUIA_PROXIMO_UPGRADE.md` §4).
 | `web.config` | **No cambia**: la plantilla de la 19.9.0 es idéntica a la de la 19.8.1. Se queda el de prod | Ninguno |
 | **Reservas especiales** (commit `664449eae8`) | Reserva normal + una por cada fecha especial; «Aparece en la app desde» | Medio: toca la BD (abajo) |
 | **Plantilla de horarios guardada** (2026-12-03) | «Editar plantilla» en Configuración Domingos → Semana normal (agregar/quitar horarios, capacidad, visible en la app), guardada por sede; un solo día por horario al aplicar; la puerta acepta sola los horarios de la plantilla | Bajo: sin script. Hasta que alguien pulse «Guardar plantilla» todo sigue con la lista del bloque |
+| **Trabajo nocturno de cupos** (2026-12-03, dentro de `Rock.Blocks.dll`) | Job «Reservas: crear cupos de las próximas semanas»: cada noche crea **solo los cupos que faltan** de las próximas 8 semanas, y solo en las sedes con plantilla guardada. No cambia capacidades, no reactiva, no desactiva ni borra | Bajo: sin script. **No existe ni corre hasta que se crea a mano después de la ventana (F3b)**; se crea inactivo y se prueba con «Ejecutar ahora» |
 | `TestCybersource.ascx` | Bloque de prueba de pagos (páginas 850/851) que no compila desde la 19: se **mueve** a la carpeta de respaldo, no se borra | Bajo |
 
 ### Qué cambia en la BD de producción (nada de datos de personas se borra)
@@ -34,6 +35,8 @@ lecciones (`../GUIA_PROXIMO_UPGRADE.md` §4).
 | Índice único de reservas activas: `(PersonAliasId)` → `(PersonAliasId, SpecialDate)` | Script de reservas | Es un **índice**, no datos. Se crea el nuevo antes de quitar el viejo |
 | `sp_SundayServiceReservationConfirm` | Script de reservas | Reemplaza solo dentro del mismo grupo; el resto idéntico al actual |
 | Ajuste `com.vidareal.QREVENT.SundayServiceTemplate` (1 fila nueva en `Attribute`) y, si se crea un horario desde la pantalla, 1 fila nueva en `Schedule` | El primer «Guardar plantilla» (después de la ventana, no en ella) | Solo inserta. Nunca modifica ni borra horarios, cupos ni reservas |
+| 1 fila nueva en `Attribute` («Semanas adelante» del trabajo de cupos) | Rock, sola, la primera vez que alguien abre el detalle de un trabajo programado con el DLL nuevo (lo hace con los atributos de todas las clases de trabajo) | Solo inserta la definición del ajuste; sin el trabajo creado no tiene efecto |
+| 1 fila nueva en `ServiceJob` (y su valor de atributo) y, cada noche, filas nuevas en `SundayServiceSlot` | El trabajo nocturno de cupos, creado a mano en F3b (después de la ventana, no en ella) | Solo inserta cupos que no existen (hay índice único y guarda `NOT EXISTS`). Nunca modifica ni borra cupos ni reservas |
 | 11 hotfixes de Rock | Rock 19.9.0 | Corrigen permisos y plantillas Lava de Rock. **El único que borra filas es el 341:** quita hasta 3 reglas de permiso «All Users» que Rock sembró en la API de etiquetas (corrección de seguridad de Spark; nada propio usa esa API). El preflight las cuenta antes |
 
 Todo queda en el respaldo completo del paso C3.
@@ -59,7 +62,8 @@ Todo queda en el respaldo completo del paso C3.
 |---|---|---|
 | P1 | Pruebas locales de la 19.9.0 (boletería, inscripción, check-in iPad + etiquetas, Check-in Manager, reservas, páginas propias, llaves REST, Wallet) | Hecho 2026-12-02 (`PRUEBAS_LOCALES_19.9.0.md`) |
 | P2 | Reservas especiales: integración SQL `Dev Tools/Sql/Tests/QREVENT_ReservasEspeciales_Pruebas.sql` | **43/43** |
-| P3 | Unitarias `Rock.Tests.VidaReal` (MSTest, fuera de `Rock.sln`) | **47/47** (repetir tras el último build) |
+| P3 | Unitarias `Rock.Tests.VidaReal` (MSTest, fuera de `Rock.sln`) | **153/153** el 2026-12-03 contra el `Rock.Blocks.dll` de `RockWeb\Bin` (incluye el job de cupos); repetir contra el build del kit |
+| P3b | Trabajo nocturno de cupos en el sitio local (`Rock19Test`): desplegar el DLL, crear el trabajo inactivo, «Ejecutar ahora» y revisar el resultado y los cupos creados (mismos pasos que F3b) | ✅ 2026-12-03 (Claude): ver `PRUEBAS_LOCALES_19.9.0.md` |
 | P4 | Humo HTTP `19.9.0_humo.ps1` y de BD `19.9.0_humo_bd.sql` | 14/14 y 12 OK |
 | P5 | Ensayos de emergencia: respaldo, restauración, reversa parcial | Hecho 2026-12-03 |
 | P6 | **Pruebas manuales de Fredy con iPad e impresora real** contra el sitio local por la red (`http://<IP de la PC>:6229/checkin`; GUIA_PROXIMO_UPGRADE lección 50) | En curso |
@@ -179,6 +183,31 @@ reservas nuevas → **E1**.
 - [ ] F3. Revisar en prod los horarios «Domingo 7:00 h» (en la copia local repite todos los días; desde el 2026-12-03 la
       plantilla igual crea solo el domingo y lo avisa) y «Mega Sport Camp» (diario, sin día). Luego **Editar plantilla**:
       quitar «Mega Sport Camp», revisar capacidades y **Guardar plantilla**.
+- [ ] F3b. **Trabajo nocturno de cupos** (después de F3: sin plantilla guardada el trabajo no crea nada). Ya viene dentro
+      de `Rock.Blocks.dll`; no lleva script ni archivos aparte. Requisito: P3b hecho en local.
+  1. Administración → Trabajos programados (Admin Tools → System Settings → Jobs Administration) → agregar uno nuevo:
+     - **Nombre:** «Reservas: crear cupos de las próximas semanas».
+     - **Activo: NO.**
+     - **Tipo de trabajo (Job Type):** «**Sunday Service Slot Auto Generate Job (Plugin)**». Rock arma ese texto con el
+       nombre de la clase (`Rock.Blocks.QREVENT.SundayServiceSlotAutoGenerateJob`), no con el nombre en español.
+     - **Cron:** `0 0 3 1/1 * ? *` (todos los días a las 3:00).
+     - **Semanas adelante:** 8 (se puede dejar vacío: usa 8).
+     - Guardar.
+  2. En la lista, **«Ejecutar ahora» (Run Now)** una sola vez (funciona aunque esté inactivo) y esperar a que termine.
+  3. **Revisar el resultado** (último mensaje de estado): una línea por sede con plantilla guardada, por ejemplo
+     «Punto X: 12 cupos creados (del 04/12 al 28/01).» o «sin cambios». Comprobar en Configuración Domingos → Semana
+     normal → 3 meses que las fechas nuevas tienen la capacidad de la plantilla y que ninguna fecha que ya existía
+     cambió (capacidad, activo/desactivado). Las sedes sin plantilla guardada no deben aparecer en el resultado.
+     - Estado **Warning:** el resultado dice qué horario de la plantilla se omitió (ya no existe o está inactivo en
+       Rock, sin día o capacidad 0). Corregir con «Editar plantilla» y volver a ejecutar.
+     - Estado **Exception:** dejarlo inactivo, copiar el mensaje (no trae datos de personas) y revisarlo antes de seguir.
+     - «Ninguna sede tiene plantilla guardada: no se creó nada.» → falta F3.
+  4. Con el resultado correcto: editar el trabajo y marcarlo **Activo**. A la mañana siguiente, comprobar que corrió a
+     las 3:00 con estado «Success» (lo normal desde entonces: «sin cambios» casi todas las noches y los cupos de una
+     semana nueva una vez por semana).
+  - **Volver atrás:** desactivar el trabajo. Los cupos que creó se quedan; los que no tengan reservas se pueden
+    desactivar desde la lista de la pantalla. Si se regresa a un `Rock.Blocks.dll` anterior (E2 o un despliegue de
+    reversa), desactivar o borrar el trabajo antes: ese DLL no trae la clase.
 - [ ] F4. Con aprobación de Fredy: unir la rama de la actualización a `Produccion_RockRMS_VidaReal_v19.8.1` (o crear la
       rama de producción de la 19.9.0 con el nombre que él elija) y el tag `vidareal-prod-<fecha>`. Registrar en
       `ESTADO_REPO.md`.

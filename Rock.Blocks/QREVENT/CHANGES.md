@@ -1,6 +1,6 @@
 # QREVENT — Modulo de Check-in con QR (Backend)
 
-Última actualización: 2026-12-03 (b) (plantilla de horarios guardada por sede y su pantalla más clara, ver las dos últimas secciones)
+Última actualización: 2026-12-03 (d) (job que crea solo los cupos que faltan de las próximas semanas, ver la última sección; antes: plantilla de horarios guardada por sede y su pantalla más clara)
 
 ## Que es QREVENT
 
@@ -1216,3 +1216,107 @@ mensaje nuevo; «Cancelar» con cambios pide confirmación y «Cancelar» del di
 plantilla de la sede 2 quedó como estaba (6 horarios, 900).
 
 **Despliegue.** `Rock.Blocks.dll` y `SundayServiceCapacityAdmin.obs.js` juntos, como la sección anterior.
+
+## 2026-12-03 (d) — Job «Reservas: crear cupos de las próximas semanas» (`SundayServiceSlotAutoGenerateJob`)
+
+Fase 2 de la plantilla guardada (el pendiente anotado en la sección del 2026-12-03). Para quien configura:
+`docs/qrevent/MANUAL_RESERVAS_DOMINGOS.md` §4.11. Pasos de producción: `docs/HANDOFF/upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md`,
+paso F3b. **Sin cambios de base de datos** (ni tablas, ni columnas, ni SP, ni scripts) y **sin cambios de pantalla**: no
+hay bundle nuevo. `Generate` y las demás acciones del bloque, la app de reservas, el escáner y el check-in **no cambian**.
+
+**Qué hace.** Un `RockJob` nocturno que crea **solo los cupos que faltan** de las próximas N semanas (atributo «Semanas
+adelante», por omisión 8, acotado a 1–26) según la plantilla guardada de cada sede. Comportamiento aprobado por Fredy:
+
+1. **Sedes:** solo las que tienen plantilla guardada en `SundayServiceTemplateStore`. **Nunca** usa el respaldo del
+   atributo `Allowed Schedule Ids` del bloque (es una sola lista para todas las sedes): una sede sin plantilla guardada
+   no se toca. Una sede inactiva en Rock tampoco (sale en el resultado como «sede inactiva»).
+2. **Rango:** de mañana (`RockDateTime.Today + 1`) a hoy + N×7 días, ambos inclusive.
+3. **Por cada horario de la plantilla:** un solo día, con la misma regla que `Generate`
+   (`ResolveTemplateDay( día de la plantilla, GetICalDays( iCal ) )` y `GetDaysInclusive`). Se **omite con aviso**: horario
+   que ya no existe en Rock, horario **inactivo** en Rock, horario sin día y capacidad menor que 1 en la plantilla.
+4. **Solo INSERT** de la (sede, fecha, horario) que no exista en `dbo.SundayServiceSlot`, esté activa o inactiva.
+   Nunca cambia la capacidad de un cupo que existe, nunca reactiva (un cupo desactivado a mano se queda así) y nunca
+   desactiva ni borra. El archivo no tiene ninguna sentencia de cambio o borrado (lo vigila una prueba).
+5. **Días con un servicio especial activo:** no crea horarios normales ese día (misma detección que `Generate`:
+   `LoadSlotTimes` + `IsSpecial && IsActive`). No es un aviso: el resultado lo dice en la línea de la sede.
+6. **Valores del cupo nuevo**, iguales a los de `Generate`: capacidad de la plantilla, `ReservedCount` y `HoldCount` 0,
+   `IsActive` 1, fechas con `GETDATE()`; puerta (`CheckInOpensMinutesBefore` / `CheckInClosesMinutesAfter`) y
+   `AppVisibleFromDate` en NULL (valores de omisión). **`ShowInApp`:** se copia de la fecha más reciente que ya exista de
+   ese (sede, horario), activa o no: si está oculta (`ShowInApp = 0`) el cupo nace oculto; si no, o si el horario no
+   tiene ninguna fecha, queda en NULL (visible). Solo si existen las columnas (`SlotSettingsColumnsExist`).
+7. **Una transacción por sede.** Si una sede falla se deshace completa, se registra (`ExceptionLog`) y se sigue con las
+   demás.
+8. **Resultado** (`Result` / «Last Status Message»): una línea por sede («Punto X: 48 cupos creados (del 04/12 al
+   28/01).» o «Punto X: sin cambios, 0 cupos creados (…).»), después «Avisos:» y «Errores:». Sin plantillas guardadas:
+   «Ninguna sede tiene plantilla guardada: no se creó nada.». Con errores el job termina con excepción (estado
+   «Exception»; el mensaje es el resumen completo); solo con avisos lanza `RockJobWarningException` (estado «Warning»;
+   Rock muestra `Result`). Los mensajes solo nombran sedes, horarios y fechas: ningún dato de personas.
+
+**Archivos.**
+- `SundayServiceSlotAutoGenerateJob.cs` (nuevo, namespace `Rock.Blocks.QREVENT`). `Execute` lee las plantillas y, por
+  sede, `ProcessCampus` consulta (horarios de Rock, cupos existentes, días con especial), llama a la función pura
+  `PlanMissingSlots` e inserta con `InsertSlotIfMissing`. Lógica pura y probada sin BD: `PlanMissingSlots`,
+  `ClampWeeksAhead`, `GetDateRange`, `BuildCampusLine`, `BuildResult`.
+- `SundayServiceCapacityAdmin.cs`: **solo visibilidad de miembros**, sin tocar ningún cuerpo: `ResolveTemplateDay`,
+  `GetICalDays`, `GetDaysInclusive` y `LoadSlotTimes` pasan de `private static` a `internal static`, y la clase
+  `SlotTimeRow` de `private` a `internal`, para que el job use exactamente las mismas reglas que la pantalla.
+
+**Por qué en `Rock.Blocks.dll` y cómo lo ve Rock.** Vive junto al bloque para compartir sus reglas (un plugin tendría
+que copiarlas). Rock lo encuentra igual: la lista de clases de «Trabajos programados»
+(`ServiceJobService.GetJobTypeOptions`) y la carga del job (`ServiceJob.GetCompiledType`) usan
+`Rock.Reflection.FindTypes( typeof( RockJob ) )`, que recorre todos los DLL de `Bin` que referencian a Rock (comprobado
+con el DLL compilado: lo encuentra y lo resuelve por nombre). **En esa lista aparece como «Sunday Service Slot Auto
+Generate Job (Plugin)»**: Rock arma ese texto con el nombre de la clase, no con `[DisplayName]`. El nombre del trabajo
+(«Reservas: crear cupos de las próximas semanas») se escribe al crearlo.
+
+**Decisiones y límites.**
+- **Concurrencia con «Aplicar plantilla».** El INSERT lleva `WHERE NOT EXISTS (…)` y además está el índice único
+  `UX_SundayServiceSlot_Unique (CampusId, OccurrenceDate, ScheduleId)`: no puede haber duplicados. Si aun así el índice
+  rechaza una fila (otro proceso la creó en ese instante; errores 2601/2627), el job la cuenta como «ya existe» y sigue.
+  No se usan `UPDLOCK`/`HOLDLOCK` a propósito, para no tomar bloqueos de rango sobre una tabla que usan la app y la
+  puerta. Límite conocido: si el job inserta primero y un «Aplicar plantilla» del mismo instante intenta la misma fecha,
+  quien recibe el error de llave duplicada es «Aplicar plantilla» (basta repetirlo); `Generate` no se tocó.
+- **«Fecha más reciente»** para copiar la visibilidad = la mayor `OccurrenceDate` que exista de ese (sede, horario), sin
+  importar si es pasada, futura, activa o inactiva. Si alguien ocultó solo la última fecha creada de un horario, las
+  nuevas nacen ocultas: se corrige con «Visible en la app» de la plantilla.
+- **Un día con servicio especial** no genera aviso ni estado «Warning» (es lo esperado y se repetiría cada noche
+  durante semanas); los horarios omitidos de la plantilla sí, para que alguien la corrija.
+- Una sede que ya no existe en Rock pero sigue en el JSON: aviso y se omite.
+- El job no crea su `ServiceJob`: se crea a mano (inactivo, «Ejecutar ahora», revisar, activar). No hay migración.
+- `[DisallowConcurrentExecution]` viene de `RockJob`: no corren dos a la vez.
+- Lee las plantillas de la caché de System Settings, como el bloque (mismo proceso, un solo servidor web).
+- Si se vuelve a un `Rock.Blocks.dll` anterior, el `ServiceJob` queda apuntando a una clase que no existe: desactivarlo
+  o borrarlo antes.
+
+**Pruebas.** `Rock.Tests.VidaReal/Blocks/QREVENT/SundayServiceSlotAutoGenerateJobTests.cs` (por reflexión, sin BD): la
+clase es un `RockJob` con su atributo; rango de mañana a +N semanas inclusive y N acotado; plan con huecos (solo lo que
+falta); lo que ya existe no se planea; idempotencia; día con especial; un solo día por horario; horario inexistente,
+inactivo, sin día y capacidad 0 o negativa (aviso y nada); visibilidad copiada de la fecha más reciente; textos del
+resultado; y una prueba sobre el fuente (un solo `INSERT`, ningún cambio ni borrado, sin el atributo del bloque), que se
+omite sola fuera del repo. **153 pruebas en el proyecto** (107 + 46): 153/153 corriendo desde una carpeta dentro del
+repo y 151 correctas + 2 omitidas desde una carpeta temporal, contra un `Rock.Blocks.dll` Release compilado a una
+carpeta temporal (`-p:CopyToRockWeb=False`, sin tocar `RockWeb\Bin`).
+
+**Comprobado además (2026-12-03, solo lectura sobre `Rock19Test`).** La consulta de cupos existentes corre; el INSERT
+compila (`SET NOEXEC ON`: no se ejecutó); `PlanMissingSlots` con la plantilla, los horarios y los cupos reales de la sede
+2 da, con 8 semanas, 0 cupos (ya existen hasta el 2027-03-07) y, con 26 semanas, 72 (6 horarios × 12 semanas, desde el
+2027-03-13).
+
+**De punta a punta (2026-12-03, Claude, sitio local + `Rock19Test`).** Con el DLL en `RockWeb\Bin` (153/153
+unitarias), el trabajo aparece en «Trabajos programados» como «Sunday Service Slot Auto Generate Job (Plugin)» con su
+atributo «Semanas adelante»; se creó **inactivo** y se corrió con «Run Now» (con 26 semanas, para tener huecos):
+1. «Punto Ilumina Z.10: 72 cupos creados (del 04/12 al 03/06).» Solo la sede 2 (la 19, sin plantilla guardada, siguió
+   con sus 34); cada horario en su día, capacidad 900, puerta y «Aparece en la app desde» en NULL. Estado Success.
+2. Otra vez: «sin cambios, 0 cupos creados». Success.
+3. Con un cupo de prueba desactivado, un domingo con servicio especial activo y sus normales borrados, el último 11:00
+   oculto y dos cupos borrados: «2 cupos creados … Con servicio especial …: 16/05.». El 11:00 recreado nació oculto, el
+   13:00 visible, el desactivado siguió desactivado y el domingo especial no se rellenó.
+4. Con «Domingo 18:00 h» inactivo en Rock por un momento: estado **Warning** con «'Domingo 18:00 h' está inactivo en
+   Rock; se omitió.» y nada creado.
+
+Después se borraron los cupos de prueba (`Rock19Test` volvió a 560: 526 y 34), el horario volvió a activo y el trabajo
+quedó en la BD local **inactivo** con 8 semanas. No se probó el estado «Exception» (no hay cómo provocarlo sin dañar
+datos); es el mismo `try/catch` por sede.
+
+**Despliegue.** Solo `Rock.Blocks.dll` (con los demás DLL del fork del mismo build). Después se crea el trabajo a mano:
+`PLAN_ACTUALIZACION_19.9.0.md`, paso F3b. Mientras el trabajo no exista o esté inactivo, nada cambia.

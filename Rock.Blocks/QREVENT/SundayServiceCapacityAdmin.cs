@@ -1471,7 +1471,7 @@ ORDER BY s.OccurrenceDate";
         /// Slots (activos e inactivos) del campus en el rango, con el iCal de su Schedule y si son
         /// servicios especiales. Lo usa la plantilla para respetar los días con servicio especial.
         /// </summary>
-        private static List<SlotTimeRow> LoadSlotTimes( RockContext rockContext, int campusId, DateTime start, DateTime end )
+        internal static List<SlotTimeRow> LoadSlotTimes( RockContext rockContext, int campusId, DateTime start, DateTime end )
         {
             return rockContext.Database.SqlQuery<SlotTimeRow>( @"
 SELECT
@@ -1643,7 +1643,7 @@ WHERE s.CampusId = @CampusId
         /// lunes a sábado (así está en la copia local de prueba desde el 20-nov) no debe crear cupos entre semana. La pantalla, su vista
         /// previa y <see cref="Generate"/> usan esta misma regla.
         /// </summary>
-        private static int ResolveTemplateDay( int templateDay, List<DayOfWeek> rockDays )
+        internal static int ResolveTemplateDay( int templateDay, List<DayOfWeek> rockDays )
         {
             if ( templateDay >= 0 && templateDay <= 6 )
             {
@@ -1919,7 +1919,7 @@ WHERE x.rn = 1",
         private static readonly string[] ICalDayTokens = { "SU", "MO", "TU", "WE", "TH", "FR", "SA" };
 
         /// <summary>Días (BYDAY) del horario, en el orden en que los trae su iCal; vacío si no tiene.</summary>
-        private static List<DayOfWeek> GetICalDays( string iCal )
+        internal static List<DayOfWeek> GetICalDays( string iCal )
         {
             return ExtractByDayTokens( iCal ).Select( t => ( DayOfWeek ) Array.IndexOf( ICalDayTokens, t ) ).ToList();
         }
@@ -1957,7 +1957,7 @@ WHERE x.rn = 1",
             return null;
         }
 
-        private static List<DateTime> GetDaysInclusive( DateTime start, DateTime end, DayOfWeek target )
+        internal static List<DateTime> GetDaysInclusive( DateTime start, DateTime end, DayOfWeek target )
         {
             var list = new List<DateTime>();
             var daysToTarget = ( ( int ) target - ( int ) start.DayOfWeek + 7 ) % 7;
@@ -2281,7 +2281,7 @@ WHERE x.rn = 1",
         }
 
         /// <summary>Fila de <see cref="LoadSlotTimes"/>. Tipo propio: no reutilizar SlotRow (ver arriba).</summary>
-        private class SlotTimeRow
+        internal class SlotTimeRow
         {
             public int SlotId { get; set; }
             public DateTime OccurrenceDate { get; set; }
