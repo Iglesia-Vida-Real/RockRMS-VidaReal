@@ -1,6 +1,6 @@
 # QREVENT — Modulo de Check-in con QR (Frontend Obsidian)
 
-Última actualización: 2026-12-03 (c) (ver las tres últimas secciones)
+Última actualización: 2026-12-03 (e) (ver las últimas secciones)
 
 ## Que es este directorio
 
@@ -1419,3 +1419,17 @@ más viejo se ve el diseño de escritorio.
 
 Bloques hermanos no tocados: `SundayServiceRegistration.obs` y `CelebremosQrCheckIn.obs` también usan `sticky` y
 `@media`, pero son páginas públicas sin el menú lateral de Rock; no se revisaron en esta pasada.
+
+## 2026-12-03 (e) — Escáneres: mensaje claro cuando la página no es https
+
+`CelebremosQrCheckIn.obs` (864), `qrScanner.obs`, `ReservationScanner.obs` (863) y, fuera de esta carpeta,
+`Eventos/ticketScanner.obs`. Los navegadores solo dan la cámara en https o en `localhost`. Con el sitio abierto como
+`http://<IP>:puerto` en la red local, `navigator.mediaDevices` no existe y salía «Tu navegador no soporta cámara», lo
+que hacía pensar en un problema del teléfono. Ahora, si `window.isSecureContext` es falso, sale «La cámara solo funciona
+si la página se abre con https:// (o en localhost). Abre esta página desde la dirección https del sitio.» y se sale igual
+que antes (en `ReservationScanner` también libera `cameraStarting`, como la rama vieja). El mensaje viejo se queda para
+un navegador que de verdad no tenga cámara. En prod (https) no cambia nada.
+
+**Verificación.** Con la IP de la PC, la 864 da `isSecureContext = false` y sin `mediaDevices`; con `localhost`, `true`
+y con cámara. En la 864 local, con `isSecureContext` simulado en falso, «Iniciar cámara» muestra el mensaje nuevo.
+`vue-tsc` de QREVENT sin errores; los 4 bundles regenerados (`npm run build-fast`). Solo bundles, sin DLL.

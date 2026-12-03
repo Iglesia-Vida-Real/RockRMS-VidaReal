@@ -1100,3 +1100,11 @@ Revisión de estado para el traspaso del proyecto. No hubo cambios de código de
 | **PENDIENTE (2026-10-15): cobro real documentado** | El checkout rediseñado está en prod, pero no hay registro en el repo de un cobro con tarjeta real/sandbox end-to-end con su FEL (§9.40 solo probó la validación Luhn en el navegador en dev). Dejarlo registrado. |
 | Decisiones abiertas del usuario (2026-10-05) | ¿Epay debe rechazar Amex como Dar? · ¿El contador de reserva se oculta en los pasos 3 y 4? (hoy visible a propósito) · Corregir el traductor que cambia español→español (pendiente en `Plugin.VidaRealTranslator`). |
 | Datos de prueba en dev | Evento Id 2 «Conferencia Vida Real 2026» y orden gratuita #45. Borrar o conservar a criterio del nuevo responsable. |
+
+### §9.42 — Scanner: mensaje claro cuando la página no es https (2026-12-03)
+
+`ticketScanner.obs`: si `window.isSecureContext` es falso (por ejemplo, el sitio abierto como `http://<IP>:puerto` en la
+red local), el navegador esconde la cámara y antes salía «Tu navegador no soporta cámara (getUserMedia).». Ahora dice
+«La cámara solo funciona si la página se abre con https:// (o en localhost)…». En prod (https) no cambia nada. Mismo
+cambio en los tres escáneres de QREVENT (`Rock.JavaScript.Obsidian.Blocks/src/QREVENT/CHANGES.md`, 2026-12-03 (e)).
+Solo bundle (`ticketScanner.obs.js`), sin DLL.

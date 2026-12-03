@@ -944,6 +944,12 @@ async function startScan(): Promise<void> {
         return;
     }
 
+    // Sin https (p. ej. http://<IP>:puerto en la red local) el navegador esconde la cámara: decirlo claro (2026-12-03).
+    if (!window.isSecureContext) {
+        err.value = "La cámara solo funciona si la página se abre con https:// (o en localhost). Abre esta página desde la dirección https del sitio.";
+        return;
+    }
+
     if (!navigator.mediaDevices?.getUserMedia) {
         err.value = "Tu navegador no soporta cámara (getUserMedia).";
         return;
