@@ -202,7 +202,8 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
    `Plugin.OdooEventSale`, `Plugin.EpayVisanetGateway` y `Plugin.CybersourceInlineRestGateway` `\Dependencies\Rock*.dll`:
    si el core cambió de versión, copiarlas de `RockWeb\Bin` y volver a correr `build-all.ps1 -SkipCore` (hecho para la
    19.9.0 el 2026-12-04; los 8 plugins quedan referenciando Rock 19.9.0).
-2. `.\"Dev Tools\Upgrade\New-KitUpgrade.ps1" -Destino ..\kit_19.9.0_<fecha> -Base Produccion_RockRMS_VidaReal_v19.8.1`
+2. `.\"Dev Tools\Upgrade\New-KitUpgrade.ps1" -Destino ..\kit_19.9.0_<fecha> -Base Produccion_RockRMS_VidaReal_v19.8.1 -Version 19.9.0`
+   (sin `-Version 19.9.0` el LEEME diría 19.8.1 y traería la lista de retiro de la 19.8.1, que aquí no aplica)
    (fuera del repo; deja `MANIFIESTO_SHA256.csv`, `LEEME.txt` y `herramientas\` con todo lo de este plan).
 3. Claude revisa la lista del kit: solo DLLs del fork y de plugins, bundles y archivos versionados cambiados; **sin**
    `web.config`, connection strings, `Content`, `Cache` ni DLLs del Rock Shop.

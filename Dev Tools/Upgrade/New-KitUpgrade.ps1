@@ -27,6 +27,11 @@
 .PARAMETER Base
     Rama o commit de referencia para los archivos versionados cambiados. Default: hotfix-18.1.
 
+.PARAMETER Version
+    Versión de Rock a la que se actualiza: 19.8.1 (default, kit histórico) o 19.9.0. Con 19.9.0 el LEEME apunta a
+    PLAN_ACTUALIZACION_19.9.0.md y NO se copia quitar_del_servidor.txt (esa lista es solo de la 18.1 -> 19.8.1; entre
+    la 19.8.1 y la 19.9.0 no se borra ningún archivo de RockWeb; el único retiro es el paso C5). 2026-12-04.
+
 .PARAMETER SoloHerramientas
     No arma RockWeb\: solo agrega herramientas\ a un kit existente (no toca RockWeb\ ni el manifiesto).
 
@@ -39,6 +44,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Destino,
     [string]$Base = 'hotfix-18.1',
+    [ValidateSet('19.8.1', '19.9.0')][string]$Version = '19.8.1',
     [switch]$SoloHerramientas
 )
 
@@ -65,8 +71,10 @@ function New-Herramientas([string]$kit) {
                    'docs\HANDOFF\upgrade-19.9.0\PLAN_ACTUALIZACION_19.9.0.md', 'docs\HANDOFF\upgrade-19.9.0\PRUEBAS_LOCALES_19.9.0.md') {
         Copy-Item -LiteralPath (Join-Path $repo $f) -Destination $h
     }
-    # Plantillas de web.config tal como están en git (bytes exactos): la de la 19 (HEAD) y la de la 18.1 ($Base).
-    foreach ($par in @(@('HEAD', 'web.config.19-plantilla'), @($Base, 'web.config.18.1-plantilla'))) {
+    # Plantillas de web.config tal como están en git (bytes exactos): la nueva (HEAD) y la de la base ($Base).
+    $plantillas = if ($Version -eq '19.8.1') { @(@('HEAD', 'web.config.19-plantilla'), @($Base, 'web.config.18.1-plantilla')) }
+                  else { @(@('HEAD', "web.config.$Version-plantilla"), @($Base, 'web.config.base-plantilla')) }
+    foreach ($par in $plantillas) {
         $destino = Join-Path $h $par[1]
         cmd /c "git show $($par[0]):RockWeb/web.config > `"$destino`""
         if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $destino).Length -eq 0) { throw "No se pudo extraer $($par[0]):RockWeb/web.config" }
@@ -119,22 +127,38 @@ try {
         $_.Extension -in '.p12', '.pfx', '.bak', '.bacpac' }
     if ($malos) { $malos | ForEach-Object { Write-Host "NO DEBE IR: $($_.FullName)" -ForegroundColor Red }; throw 'El kit trae archivos prohibidos.' }
 
-    # 5. Lista de retiro, manifiesto y LEEME
-    Copy-Item 'docs\HANDOFF\upgrade-19.8.1\quitar_del_servidor.txt' $Destino
+    # 5. Lista de retiro (solo 19.8.1), manifiesto y LEEME
+    if ($Version -eq '19.8.1') {
+        if ($Base -ne 'hotfix-18.1') { throw "Con -Version 19.8.1 la base es hotfix-18.1 (vino $Base). ¿Faltó -Version 19.9.0?" }
+        Copy-Item 'docs\HANDOFF\upgrade-19.8.1\quitar_del_servidor.txt' $Destino
+    }
+    elseif (git diff --name-only --diff-filter=D $Base HEAD -- RockWeb) {
+        throw "Entre $Base y HEAD se borraron archivos de RockWeb: este kit no los retira. Revisar y agregar un paso de retiro al plan."
+    }
     $man = Get-ChildItem $dst -Recurse -File -Force | ForEach-Object {
         [pscustomobject]@{ Ruta = $_.FullName.Substring($dst.Length + 1); Bytes = $_.Length; SHA256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
     } | Sort-Object Ruta
     $man | Export-Csv (Join-Path $Destino 'MANIFIESTO_SHA256.csv') -NoTypeInformation -Encoding UTF8
     $bytes = ($man | Measure-Object Bytes -Sum).Sum
+    if ($Version -eq '19.8.1') {
+        $uso = @(
+            'Uso: docs/HANDOFF/UPGRADE_19.8.1.md §7.3: mover lo de quitar_del_servidor.txt (paso 3), copiar RockWeb\ de'
+            'este kit ENCIMA del RockWeb del servidor (paso 4) y poner el web.config fusionado por TI (paso 5).')
+    }
+    else {
+        $uso = @(
+            'Uso: herramientas\PLAN_ACTUALIZACION_19.9.0.md, fase C: copiar RockWeb\ de este kit ENCIMA del RockWeb del'
+            'servidor (paso C6, robocopy sin /MIR ni /PURGE) y verificar contra MANIFIESTO_SHA256.csv. El web.config NO cambia'
+            '(solo RunJobsInIISContext en C7 y D8). No hay lista de archivos a retirar: el único retiro es el paso C5.')
+    }
     @(
-        'Kit del upgrade a Rock 19.8.1'
+        "Kit del upgrade a Rock $Version"
         "Commit: $(git rev-parse HEAD) ($(git log -1 --format=%s))"
         "Armado: $(Get-Date -Format 'yyyy-MM-dd HH:mm')   Base de los versionados: $Base"
         "Archivos: $($man.Count)   Bytes: $bytes   Hashes: MANIFIESTO_SHA256.csv (rutas relativas a RockWeb\)"
         ''
-        'Uso: docs/HANDOFF/UPGRADE_19.8.1.md §7.3: mover lo de quitar_del_servidor.txt (paso 3), copiar RockWeb\ de'
-        'este kit ENCIMA del RockWeb del servidor (paso 4) y poner el web.config fusionado por TI (paso 5).'
-        'No trae (§7.2): web.config, web.ConnectionStrings.config, Content\, App_Data\ (salvo archivos de upstream'
+    ) + $uso + @(
+        'No trae: web.config, web.ConnectionStrings.config, Content\, App_Data\ (salvo archivos de upstream'
         'versionados), Cache\, DLLs del Rock Shop, Plugins de terceros.'
     ) | Out-File (Join-Path $Destino 'LEEME.txt') -Encoding utf8
     New-Herramientas $Destino
