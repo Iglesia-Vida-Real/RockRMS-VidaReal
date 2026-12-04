@@ -1,7 +1,8 @@
 # Plan de actualización de producción: Rock 19.8.1 → 19.9.0 + reservas especiales
 
-**Responsable y aprobador:** Fredy Ramirez. **Estado:** **APROBADO por Fredy Ramirez el 2026-12-03.** Siguiente: fase A
-(§4). Nada de esto se ha hecho todavía en producción.
+**Responsable y aprobador:** Fredy Ramirez. **Estado:** **APROBADO por Fredy Ramirez el 2026-12-03.** Fase A completa
+(A6 = ir), P7 hecha y kit `kit_19.9.0_2026-12-04_P7` listo. **Ventana: lunes 2026-12-07** (hora por fijar); el
+viernes 2026-12-04 se deja hecha la fase B (§5b). Nada de la ventana se ha hecho todavía en producción.
 
 **Rama:** `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`. **La rama `Produccion_RockRMS_VidaReal_v19.8.1` NO se toca**
 (decisión de Fredy, 2026-12-03): es exactamente lo que corre en prod y el respaldo para volver atrás. Se une con la rama
@@ -160,6 +161,11 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
       **vence el 2026-12-28**; el de `personas.vidareal.tv` vence el 2027-02-27 (revisado desde la PC el 2026-12-04). Los
       certificados no los renueva Rock: el job «Renew Certificates» del plugin ACME nunca ha tenido éxito (su único
       certificado está mal configurado). Revisar en *Certify The Web* del servidor que `q.vidareal.tv` se renueve.
+      **Revisado 2026-12-04 (desde la PC, solo lectura):** los dos son de **Let's Encrypt (gratuito, 90 días; no se
+      paga)**. El de `personas` se renovó solo el 2026-11-29; el de `q` es del 2026-09-29 y **no se renovó** aunque ya
+      debía (tiene la misma vigencia). La ruta de verificación de Let's Encrypt (`/.well-known/acme-challenge/`)
+      responde igual en los dos dominios, así que la causa hay que verla en Certify The Web: si `q.vidareal.tv` está en
+      la lista y con qué error, o si no está. Hacerlo antes o después de la ventana, nunca durante.
 - [x] **A3. Preflight:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_preflight_bd_prod.sql`. Todos los bloques en OK
       (el 12b dice cuántas reglas borrará el hotfix 341: anotarlo). **Hecho 2026-12-04 10:26 — en OK:** SQL Server 2022
       Standard (16.0.4230.2); `Rock18` en compatibilidad 160, SIMPLE, en línea; datos 8,115 MB usados de 20,680, log 67
@@ -214,7 +220,7 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
 | 3 | El ensayo del respaldo dio OK y la cuenta puede respaldar **y restaurar** (bloque 12) |
 | 4 | Diagnóstico sin DLLs del fork distintas a las del kit del 27-nov (nadie desplegó algo aparte) |
 | 5 | P2–P6 en verde |
-| 6 | Fuera de horario: no sábado noche ni domingo; sin check-in ni venta grande en curso. **Antes del 18-dic** (la Navidad abre reservas) |
+| 6 | Fuera de horario: no sábado noche ni domingo; sin check-in ni venta grande en curso. **Antes del 18-dic** (la Navidad abre reservas). **Fecha: lunes 2026-12-07** (Fredy, 2026-12-04) |
 | 7 | Fredy disponible ~2 h seguidas con acceso al servidor web |
 | 8 | Precompilación completa de `RockWeb` con 0 errores y A1b en verde (hechos 2026-12-04; repetir la precompilación si cambia código antes del kit) |
 | 9 | Jobs apagados durante la ventana: **decidido por Fredy (2026-12-04), opción (b)** — pasos C7 y D8 |
@@ -271,14 +277,40 @@ renombrado `kit_19.9.0_2026-12-04_OBSOLETO_antes_P7` (no usar; se puede borrar).
 
 ---
 
-## 5b. Fase B — Avisar (antes de la ventana; agregado 2026-12-04 desde la CHECKLIST de la 19.8.1)
+## 5b. Fase B — Preparar y avisar (antes de la ventana; agregado 2026-12-04 desde la CHECKLIST de la 19.8.1)
 
-- [ ] Avisar al equipo que `personas.vidareal.tv` estará **fuera de línea ~3 h** (ventana, verificación y una reversa
-      si hiciera falta): no funcionarán check-in, Dar, boletos ni inscripciones. El ministerio de check-in con su
-      respaldo en papel si hubiera actividad.
-- [ ] Confirmar que ningún kiosco de check-in esté en uso.
-- [ ] **El iPad de la prueba P6 apunta otra vez a prod** (la app Rock Check-in quedó apuntando a la PC de desarrollo
-      el 2026-12-03): si no, el check-in real del Mostrador falla.
+**Fecha de la ventana: lunes 2026-12-07** (decidido por Fredy Ramirez el 2026-12-04; cumple el criterio 6: no es fin
+de semana y es antes del 18-dic). Hora: la fija Fredy, fuera de horario y sin check-in ni venta grande en curso.
+Todo lo de esta fase se deja hecho el **viernes 2026-12-04**. **Desde ahora no se cambia código en la rama** (si cambia,
+hay que rearmar el kit: lección 18).
+
+- [ ] **B1. Copiar el kit al servidor** (no toca `RockWeb` ni el sitio; ~530 MB). En PowerShell del servidor web:
+  ```powershell
+  robocopy "\\tsclient\C\Users\Servr local Rock RMS\Documents\GitHub\kit_19.9.0_2026-12-04_P7" "C:\upgrade-19.9.0\kit_19.9.0_2026-12-04_P7" /E /R:1 /W:1 /NP
+  $k='C:\upgrade-19.9.0\kit_19.9.0_2026-12-04_P7'; $m = Import-Csv "$k\MANIFIESTO_SHA256.csv"
+  $mal = $m | Where-Object { (Get-FileHash -LiteralPath (Join-Path "$k\RockWeb" $_.Ruta) -Algorithm SHA256).Hash -ne $_.SHA256 }
+  "archivos: $($m.Count)  distintos: $(@($mal).Count)"; $mal | Select-Object -First 20 Ruta
+  ```
+  `robocopy` con código 0–7 = bien. Debe decir **`archivos: 3231  distintos: 0`**.
+- [ ] **B2. Herramientas del servidor = las del kit** (lo que pedía el paso R; se adelanta):
+  ```powershell
+  Rename-Item 'C:\upgrade-19.9.0\herramientas' 'herramientas_antes_P7'
+  Copy-Item 'C:\upgrade-19.9.0\kit_19.9.0_2026-12-04_P7\herramientas' 'C:\upgrade-19.9.0\herramientas' -Recurse
+  $a = Get-ChildItem 'C:\upgrade-19.9.0\kit_19.9.0_2026-12-04_P7\herramientas' -File | Get-FileHash | Select-Object @{n='N';e={Split-Path $_.Path -Leaf}}, Hash
+  $b = Get-ChildItem 'C:\upgrade-19.9.0\herramientas' -File | Get-FileHash | Select-Object @{n='N';e={Split-Path $_.Path -Leaf}}, Hash
+  "kit: $(@($a).Count)  servidor: $(@($b).Count)"; Compare-Object $a $b -Property N, Hash
+  "reversa vieja presente: $(Test-Path 'C:\upgrade-19.9.0\herramientas\19.8.1_reversa_restaurar_bd.sql')"
+  ```
+  Debe decir `kit: 20  servidor: 20`, ninguna línea de `Compare-Object` y `reversa vieja presente: False`.
+- [ ] **B3. Paso A7** (horario 60 fuera de los bloques de reservas).
+- [ ] **B4.** Avisar al equipo que `personas.vidareal.tv` estará **fuera de línea ~3 h** el lunes a la hora elegida
+      (ventana, verificación y una reversa si hiciera falta): no funcionarán check-in, Dar, boletos ni inscripciones.
+      El ministerio de check-in con su respaldo en papel si hubiera actividad.
+- [ ] **B5. El iPad de la prueba P6 apunta otra vez a prod** (la app Rock Check-in quedó apuntando a la PC de
+      desarrollo el 2026-12-03): si no, el check-in real del Mostrador falla.
+- [ ] **B6.** El lunes, antes de C1: confirmar que ningún kiosco de check-in esté en uso.
+- [ ] **Aparte (no es parte de la ventana):** certificado de `q.vidareal.tv` (ver A, «Aparte del upgrade»). Es de
+      Let's Encrypt, **gratuito**; no se paga. Revisarlo hoy o después del lunes, **no durante la ventana**.
 
 ---
 
@@ -290,9 +322,9 @@ PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwr
 - [ ] **R. Revisión final** (justo antes): diagnóstico rápido (sin inventario) y preflight otra vez; el kit íntegro contra
       su manifiesto (`distintos: 0`). **El kit es el código actual:** en la PC, `git diff --name-only <commit del kit>
       HEAD` solo debe listar documentos y herramientas (lección 18); si sale código, rearmar el kit.
-      **Herramientas del servidor = las del kit:** `C:\upgrade-19.9.0\herramientas\` tiene copias de A1–A5 (sin las
-      correcciones de P7). Reemplazar la carpeta entera por la `herramientas\` del kit (renombrar la vieja a
-      `herramientas_antes_P7`) y comprobar que los hashes coincidan:
+      Kit íntegro: el bloque de verificación de **B1** otra vez (`archivos: 3231  distintos: 0`).
+      **Herramientas del servidor = las del kit:** se reemplazan en **B2** (el viernes); aquí solo se comprueba otra vez
+      con la comparación de B2 o con esta (`<carpeta del kit>` = `kit_19.9.0_2026-12-04_P7`):
       ```powershell
       $k = '\\tsclient\C\Users\Servr local Rock RMS\Documents\GitHub\<carpeta del kit>\herramientas'; $s = 'C:\upgrade-19.9.0\herramientas'
       Compare-Object (Get-ChildItem $k -File | Get-FileHash | Select-Object @{n='N';e={Split-Path $_.Path -Leaf}}, Hash) `
@@ -307,6 +339,14 @@ PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwr
       (códigos 0–7 = bien).
 - [ ] **C5. Retirar `Blocks\QREVENT\TestCybersource.ascx(.cs)`**: mover a `C:\deploy-backup\upgrade-19.9.0\retirados\`.
 - [ ] **C6. Copiar el kit encima** (`robocopy` sin `/MIR` ni `/PURGE`) y verificar contra el manifiesto: `distintos: 0`.
+      Mismos comandos que la 19.8.1 (C6 de su CHECKLIST), con el kit que dejó B1:
+  ```powershell
+  robocopy "C:\upgrade-19.9.0\kit_19.9.0_2026-12-04_P7\RockWeb" "C:\inetpub\wwwroot" /E /R:1 /W:1 /NP /LOG:"C:\deploy-backup\upgrade-19.9.0\copia_kit.log"
+  $k='C:\upgrade-19.9.0\kit_19.9.0_2026-12-04_P7'; $m = Import-Csv "$k\MANIFIESTO_SHA256.csv"
+  $mal = $m | Where-Object { (Get-FileHash -LiteralPath (Join-Path 'C:\inetpub\wwwroot' $_.Ruta) -Algorithm SHA256).Hash -ne $_.SHA256 }
+  "archivos: $($m.Count)  distintos: $(@($mal).Count)"; $mal | Select-Object -First 20 Ruta
+  ```
+      `robocopy` 0–7 = bien; debe decir `archivos: 3231  distintos: 0`.
 - [ ] **C7. `web.config`: apagar los jobs y comprobar las llaves** (criterio 9). Cambia **solo** `RunJobsInIISContext`
       (guarda antes una copia; el sitio sigue detenido, no reinicia nada):
   ```powershell
