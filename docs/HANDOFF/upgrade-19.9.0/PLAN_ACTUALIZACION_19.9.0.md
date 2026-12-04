@@ -245,6 +245,13 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
 3. Claude revisa la lista del kit: solo DLLs del fork y de plugins, bundles y archivos versionados cambiados; **sin**
    `web.config`, connection strings, `Content`, `Cache` ni DLLs del Rock Shop.
 
+**Rearmado 2026-12-04 12:11 después de P7 — `kit_19.9.0_2026-12-04_P7`** (commit del kit **`55439dcdcf`**; **este es
+el que va al servidor**). Contra el anterior cambian exactamente 12 archivos: `Rock.Blocks.dll`/`.pdb` y los 5 bundles
+de P7 con su `.map`; contra el kit 19.8.1 las mismas cifras de abajo (3,029 iguales, 187 cambian, 15 nuevos, nada se
+borra). `herramientas\` con 20 archivos (sin respaldo, reversa, preflight ni scripts de BD de la 19.8.1). Precompilación
+de `RockWeb` repetida con este `Rock.Blocks.dll`: 0 errores, 45 advertencias, 521 páginas/controles. El anterior quedó
+renombrado `kit_19.9.0_2026-12-04_OBSOLETO_antes_P7` (no usar; se puede borrar).
+
 **Hecho 2026-12-04 11:27 — `kit_19.9.0_2026-12-04`** (en `Documents\GitHub\`, junto al de la 19.8.1), commit del kit
 **`c5b563dc05`** (el código es el de `5186d80c62`; el último commit solo tocó el script del kit). 3,231 archivos, 530 MB,
 `herramientas\` con 26 archivos.
