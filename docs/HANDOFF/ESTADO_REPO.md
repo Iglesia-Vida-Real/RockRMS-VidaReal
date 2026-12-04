@@ -43,6 +43,15 @@
 > (`664449eae8`, nunca subido) se quitó de ella el 2026-12-03 (`git branch -f` al estado de `origin`, `464d447ba4`):
 > el mismo commit sigue en la rama de la actualización (merge `4360a1ff90`).
 >
+> **2026-12-04 — revisión completa de la unión con la 19.9.0** (Fredy: «revisa bien que nada se rompa… revisa las notas
+> de la 18.1 a la 19.8»). Lo propio quedó completo (650 de 682 archivos idénticos a prod, 22 cambiados a propósito, 10
+> unidos con Rock sin conflictos y revisados), precompilación 0 errores, A1b con lo de prod en verde. Corregido:
+> «Agregar por ID» de PersonMerge sin el candado EDIT de la 19.9.0 y los 3 plugins Odoo/Epay/Cybersource que seguían
+> compilados contra Rock 19.8.1. El plan suma la fase B (avisar; el iPad de P6 de vuelta a prod), la comprobación de
+> que el kit es el código actual, dónde mirar si C10 no levanta, F6 y **una decisión pendiente de Fredy: jobs
+> apagados o no durante la ventana** (plan §4, criterio 9). Detalle en `upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`.
+> Sigue: fase A en prod (Fredy corre A1–A5).
+>
 > **2026-12-03 (noche) — dónde quedamos.** Commits **locales sin subir** (push solo con OK de Fredy): `be4aefeeb5`
 > (la 19.10 no ha salido: se sigue con la 19.9.0), `40910c44f1` (escáneres: mensaje claro sin https) y `6e4e4958fa`
 > (**plan 19.9.0 APROBADO por Fredy el 2026-12-03**), más este. Para retomar:

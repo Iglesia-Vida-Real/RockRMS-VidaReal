@@ -250,6 +250,13 @@ Cada punto: qué falló → cómo se resolvió. Resultados de las pruebas en `up
     corrió, la reversa restauraba el del ensayo y se perdían días de datos. El script de reversa revisa la antigüedad
     del más reciente (`@MaxHoras`). Copiar ese candado al script de reversa de la próxima versión (el de la 19.8.1 ya no
     se usa y se dejó como estaba).
+52. **Un salto de versión menor repite las mismas revisiones que uno mayor** (2026-12-04): en la 19.9.0 se habían
+    olvidado tres que sí se hicieron en la 19.8.1 y salieron en el cruce con estas notas: refrescar
+    `Plugin.{OdooEventSale,EpayVisanetGateway,CybersourceInlineRestGateway}\Dependencies\Rock*.dll` (los 3 plugins
+    seguían compilados contra la versión anterior), la precompilación completa (`aspnet_compiler`) y la prueba de lo
+    que solo existe en prod (A1b). Además, cuando upstream agrega un candado de seguridad a los botones de un bloque,
+    revisar los botones **propios** del mismo bloque (pasó con «Agregar por ID» en PersonMerge). Antes de aprobar el
+    plan de cualquier upgrade, cruzarlo contra la checklist del anterior.
 ---
 
 ## 5. Checklist corta para el próximo upgrade

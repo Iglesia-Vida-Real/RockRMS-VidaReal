@@ -394,6 +394,13 @@ namespace RockWeb.Blocks.Crm
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         protected void lbAddPersonById_Click( object sender, EventArgs e )
         {
+            // [VidaReal] Mismo candado que Rock 19.9.0 puso en ppAdd_SelectPerson, personCol_OnDelete y lbMerge_Click:
+            // sin EDIT no se agrega a nadie (ni se revela si un Id de persona existe). 2026-12-04.
+            if ( !IsUserAuthorized( Authorization.EDIT ) )
+            {
+                return;
+            }
+
             var personId = nbAddPersonId.IntegerValue;
             nbAddPersonId.IntegerValue = null;
 

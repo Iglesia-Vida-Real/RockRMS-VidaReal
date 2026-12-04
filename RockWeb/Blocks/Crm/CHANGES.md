@@ -6,6 +6,12 @@ Archivos modificados: 4 (208 inserciones, 49 eliminaciones)
 
 ---
 
+> **2026-12-04 (rama `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`).** Rock 19.9.0 agregó a `ppAdd_SelectPerson`,
+> `personCol_OnDelete` y `lbMerge_Click` un candado `IsUserAuthorized( Authorization.EDIT )` (seguridad). Nuestro
+> `lbAddPersonById_Click` ("Agregar por ID") recibió el mismo candado: sin EDIT no agrega a nadie ni revela si un Id de
+> persona existe. Probado en local: con EDIT agrega (3 personas en la tabla) y un Id inexistente da el error de
+> siempre; la revisión de duplicados (`crm/duplicados`) y su botón «Fusionar» siguen igual.
+
 ## 1. PersonMerge — Merge de personas duplicadas
 
 ### Archivos

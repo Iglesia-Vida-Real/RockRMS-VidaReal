@@ -1,6 +1,10 @@
 # Cybersource Inline REST Gateway — Contexto para Claude Code
 
-Última actualización: 2026-10-15 (revisado; sin cambios de código C# desde 2026-06-06)
+Última actualización: 2026-12-04 (revisado; sin cambios de código C# desde 2026-06-06)
+
+> **2026-12-04 (actualización a Rock 19.9.0).** `Dependencies/Rock.dll`, `Rock.Common`, `Rock.Enums` y `Rock.Rest`
+> refrescadas de 19.8.1 a 19.9.0 desde `RockWeb\Bin` (`build-all.ps1` no lo hace) y DLL recompilada: 0 errores, el
+> tipo `Rock.Plugin.CybersourceInlineRest.CybersourceInlineRestGateway` resuelve. Sin cambios de código.
 
 > **Nota 2026-10-15.** El 2026-08-05 el `.obs`/`.obs.js` servido en
 > `RockWeb/Plugins/CybersourceInlineRestGateway/` se encontró corrupto (bytes nulos por un

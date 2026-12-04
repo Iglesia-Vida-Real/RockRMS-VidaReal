@@ -88,6 +88,13 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
 
 - [ ] **A1. Diagnóstico del servidor:** `Get-DiagnosticoServidor.ps1 -ConInventario`. Claude compara contra el del 24/27-nov:
       DLLs del fork, plugins, hashes de llaves, espacio en disco, archivos de `App_Code`.
+- [x] **A1b. Lo que solo existe en prod, probado con la 19.9.0 en local** (lección 3; hecho 2026-12-04 con las muestras
+      del 24-nov, `muestras_prod_20261124_1513.zip` del paquete privado): `App_Code` de prod (`GetMinePass.cs`,
+      `GetMinistryPass.cs`, `WhatsAppSms.ashx.cs` viejo), los 2 `.ashx` de pases, las DLLs del Rock Shop de prod y las
+      viejas, y los plugins Apollos, Asistencia y MinistryPass. **El sitio arrancó** (si `App_Code` no compilara, no
+      levanta nada), los handlers responden lo esperado sin parámetros, MinistryPass (lista y detalle) y Apollos cargan,
+      0 excepciones nuevas. Local restaurado. **Si A1 muestra que algo de `App_Code`, `Plugins` o el Rock Shop cambió
+      en prod después del 24-nov**, correr `Get-MuestrasProd.ps1` y repetirlo antes de la ventana.
 - [ ] **A2. Cómo se ha portado prod desde la 19.8.1:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_revision_prod.sql`
       (errores, jobs, check-ins, reservas, pagos y comunicaciones antes y después del 27-nov). Es la **línea base** para
       comparar después de la 19.9.0.
@@ -110,6 +117,15 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
 | 5 | P2–P6 en verde |
 | 6 | Fuera de horario: no sábado noche ni domingo; sin check-in ni venta grande en curso. **Antes del 18-dic** (la Navidad abre reservas) |
 | 7 | Fredy disponible ~2 h seguidas con acceso al servidor web |
+| 8 | Precompilación completa de `RockWeb` con 0 errores y A1b en verde (hechos 2026-12-04; repetir la precompilación si cambia código antes del kit) |
+| 9 | **Decidido por Fredy:** ¿jobs apagados durante la ventana? (ver la nota de abajo) |
+
+> **Jobs durante la ventana (decisión pendiente de Fredy, 2026-12-04).** En la 19.8.1 el `web.config` nuevo traía
+> `RunJobsInIISContext=False` y los jobs no corrieron hasta dar el upgrade por bueno (CHECKLIST 19.8.1, F1). En la
+> 19.9.0 el `web.config` no cambia: queda en True y los ~95 jobs (correos, WhatsApp, Odoo, recordatorios) corren desde
+> C10, mientras se verifica. Si después hubiera que usar E2, lo enviado no se deshace. Opciones: **(a)** dejarlo así
+> (versión menor; menos pasos) o **(b)** ponerlo en False en C2 (sitio detenido) con el mismo script de F1 de la
+> 19.8.1 y devolverlo a True al terminar D, comprobando las 4 llaves en ambos cambios.
 
 ---
 
@@ -119,11 +135,25 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
    Fredy decide: seguir con la 19.9.0 en la fecha prevista (recomendado si faltan menos de 2 semanas para el 18-dic) o
    pasar a la 19.10 con su propio merge y pruebas.
 1. Repo limpio en la rama de la actualización; `"Dev Tools\Build\build-all.ps1" -FullObsidian` (+ `npm run build` en
-   `Rock.JavaScript.Obsidian.Reporting`); P3 y P4 otra vez contra ese build.
+   `Rock.JavaScript.Obsidian.Reporting`); P3 y P4 otra vez contra ese build. **`build-all.ps1` no refresca**
+   `Plugin.OdooEventSale`, `Plugin.EpayVisanetGateway` y `Plugin.CybersourceInlineRestGateway` `\Dependencies\Rock*.dll`:
+   si el core cambió de versión, copiarlas de `RockWeb\Bin` y volver a correr `build-all.ps1 -SkipCore` (hecho para la
+   19.9.0 el 2026-12-04; los 8 plugins quedan referenciando Rock 19.9.0).
 2. `.\"Dev Tools\Upgrade\New-KitUpgrade.ps1" -Destino ..\kit_19.9.0_<fecha> -Base Produccion_RockRMS_VidaReal_v19.8.1`
    (fuera del repo; deja `MANIFIESTO_SHA256.csv`, `LEEME.txt` y `herramientas\` con todo lo de este plan).
 3. Claude revisa la lista del kit: solo DLLs del fork y de plugins, bundles y archivos versionados cambiados; **sin**
    `web.config`, connection strings, `Content`, `Cache` ni DLLs del Rock Shop.
+
+---
+
+## 5b. Fase B — Avisar (antes de la ventana; agregado 2026-12-04 desde la CHECKLIST de la 19.8.1)
+
+- [ ] Avisar al equipo que `personas.vidareal.tv` estará **fuera de línea ~3 h** (ventana, verificación y una reversa
+      si hiciera falta): no funcionarán check-in, Dar, boletos ni inscripciones. El ministerio de check-in con su
+      respaldo en papel si hubiera actividad.
+- [ ] Confirmar que ningún kiosco de check-in esté en uso.
+- [ ] **El iPad de la prueba P6 apunta otra vez a prod** (la app Rock Check-in quedó apuntando a la PC de desarrollo
+      el 2026-12-03): si no, el check-in real del Mostrador falla.
 
 ---
 
@@ -133,7 +163,8 @@ PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwr
 `DefaultAppPool`. Respaldo de archivos: `C:\deploy-backup\upgrade-19.9.0\`.
 
 - [ ] **R. Revisión final** (justo antes): diagnóstico rápido (sin inventario) y preflight otra vez; el kit íntegro contra
-      su manifiesto (`distintos: 0`).
+      su manifiesto (`distintos: 0`). **El kit es el código actual:** en la PC, `git diff --name-only <commit del kit>
+      HEAD` solo debe listar documentos y herramientas (lección 18); si sale código, rearmar el kit.
 - [ ] **C1. Mantenimiento:** copiar `app_offline-template.htm` a `app_offline.htm`; comprobar desde la PC.
 - [ ] **C2. Detener** sitio y pool.
 - [ ] **C3. Respaldo de la BD:** `19.9.0_respaldo_bd.sql` → «OK … con checksum». **Sin ese OK no se sigue.** Anotar el
@@ -148,7 +179,10 @@ PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwr
       el DLL funciona con una reserva por persona, como hoy).
 - [ ] **C9. Línea base** con el sitio detenido: `19.8.1_linea_base.sql` (MaxTx, MaxExc, MaxOrden).
 - [ ] **C10. Arrancar:** quitar `app_offline.htm`, iniciar pool y sitio; abrir `http://localhost/` en el servidor. Los 11
-      hotfixes corren al arrancar: **esperar; no reiniciar** mientras cargan. Si en 30 min no levanta → **E2**.
+      hotfixes corren al arrancar: **esperar; no reiniciar** mientras cargan. Si no levanta: `customErrors` oculta el
+      error; verlo en `http://localhost/` desde el servidor, en `C:\inetpub\wwwroot\App_Data\Logs\`
+      (`RockExceptions.csv`, `MigrationLog.csv`) y en *Visor de eventos → Aplicación* (runbook `DEPLOY_PRODUCCION.md`
+      §4). Si en 30 min no levanta → **E2**.
 
 ---
 
@@ -164,7 +198,9 @@ PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwr
       **Cancelar** (no guardar en la ventana): debe listar los horarios de siempre con su capacidad.
 - [ ] **D6.** Wallet (un iPhone actualiza su pase), un correo y un WhatsApp de prueba, alguien de eventos abre la
       administración de sus inscripciones (hotfix 352).
-- [ ] **D7.** `ExceptionLog` desde la línea base de C9: solo el ruido conocido. Comparar con la revisión A2.
+- [ ] **D7.** `ExceptionLog` desde la línea base de C9: solo el ruido conocido. Comparar con la revisión A2. Ruido
+      nuevo esperado: el BlockType de `TestCybersource` (páginas 850/851) sigue en la BD sin su `.ascx` después de C5 y
+      da un error al cargarse; no afecta nada (su limpieza es una decisión aparte).
 
 Si algo **crítico** (check-in, pagos, inicio de sesión) falla y no se arregla en 30 min → **E2**. Si solo fallan las
 reservas nuevas → **E1**.
@@ -186,6 +222,8 @@ reservas nuevas → **E1**.
      de verdad hay que restaurar uno más viejo, Fredy sube `@MaxHoras` en el script sabiendo que se pierde lo guardado
      desde esa fecha.
   3. Archivos: renombrar `C:\inetpub\wwwroot` a `wwwroot_19.9_fallido` y copiar el respaldo C4 a la ruta original.
+     (Si por algún motivo hay que correr un `.sql` después de renombrar, `Invoke-SqlDesdeWeb.ps1` necesita
+     `-RockWeb C:\inetpub\wwwroot_19.9_fallido`.)
   4. Arrancar y comprobar check-in y Dar.
   5. Anotar qué falló; no reintentar el mismo día.
 
@@ -229,3 +267,5 @@ reservas nuevas → **E1**.
       `ESTADO_REPO.md`.
 - [ ] F5. Después de 2–4 semanas sin problemas: borrar el `.bak` y el respaldo de archivos de la 19.9.0 (y los de la
       19.8.1 que siguen pendientes desde el 27-nov).
+- [ ] F6. Cerrar el acceso a `6229` desde la red local en la PC de desarrollo (regla de firewall y reserva de URL de la
+      prueba P6; runbook §15.2 de `UPGRADE_19.8.1.md`) cuando ya no haga falta.

@@ -1,6 +1,11 @@
 # ePay Visanet Gateway — Contexto para Claude Code
 
-Última actualización: 2026-10-15
+Última actualización: 2026-12-04
+
+> **2026-12-04 (actualización a Rock 19.9.0).** `Dependencies/Rock.dll`, `Rock.Common`, `Rock.Enums` y `Rock.Rest`
+> refrescadas de 19.8.1 a 19.9.0 desde `RockWeb\Bin` (`build-all.ps1` no lo hace) y DLL recompilada: 0 errores, el
+> gateway «Epay VisaNet» (el activo) resuelve su tipo y Dar carga. Sin cambios de código. El cobro real se prueba en
+> prod (paso D4 del plan).
 
 > **Estado a 2026-10-15.**
 > - Las tres copias del control (`ObsidianSource/`, `Deploy/` y la servida en

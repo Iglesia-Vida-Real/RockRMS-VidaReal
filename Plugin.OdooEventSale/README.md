@@ -1,6 +1,10 @@
 # Plugin.OdooEventSale — Venta de eventos Rock → Odoo (factura FEL)
 
-Última actualización: 2026-10-15 (revisado; sin cambios de código desde 2026-07-02)
+Última actualización: 2026-12-04 (revisado; sin cambios de código desde 2026-07-02)
+
+> **2026-12-04 (actualización a Rock 19.9.0).** `Dependencies/Rock.dll`, `Rock.Common`, `Rock.Enums` y
+> `Rock.Lava.Shared` refrescadas de 19.8.1 a 19.9.0 desde `RockWeb\Bin` (`build-all.ps1` no lo hace) y DLL
+> recompilada: 0 errores, la acción `Plugin.OdooEventSale.PostEventSaleToOdoo` resuelve su tipo. Sin cambios de código.
 
 > **Nota 2026-10-15.** Esta action cubre el Event Registration **nativo** de Rock. El módulo
 > custom de Eventos/Boletería factura por otro camino (`Rock/Model/Eventos/Services/FelService.cs`,
