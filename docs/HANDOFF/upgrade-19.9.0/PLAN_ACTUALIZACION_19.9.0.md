@@ -77,7 +77,26 @@ Todo queda en el respaldo completo del paso C3.
 | P4 | Humo HTTP `19.9.0_humo.ps1` y de BD `19.9.0_humo_bd.sql` | 14/14 y 12 OK |
 | P5 | Ensayos de emergencia: respaldo, restauración, reversa parcial | Hecho 2026-12-03 |
 | P6 | **Pruebas manuales de Fredy con iPad e impresora real** contra el sitio local por la red (`http://<IP de la PC>:6229/checkin`; GUIA_PROXIMO_UPGRADE lección 50) | ✅ 2026-12-04 (Fredy: «funcionó bien»), con el código final del día en el sitio local (incluye Check-in Manager y Family Hub) |
-| P7 | Revisión de código independiente (segundo agente) | Hecha 2026-12-02; repetir sobre el diff final |
+| P7 | Revisión de código independiente (segundo agente) | Hecha 2026-12-02; **repetida sobre el diff final el 2026-12-04**: hallazgos corregidos y probados (abajo) |
+
+**P7 sobre el diff final (2026-12-04).** Un segundo agente revisó, sin ver mis conclusiones, todo lo que cambia de
+`Produccion_RockRMS_VidaReal_v19.8.1` a la rama y las herramientas de la ventana. Cada hallazgo se comprobó antes de
+corregirlo; los que no se confirmaron no se tocaron (p. ej. el índice `UX_SundayServiceSlot_Unique` sí existe en la copia
+de prod y `db_owner` alcanza para `OBJECT_DEFINITION`). Corregido y probado en local:
+
+| Dónde | Qué pasaba | Qué se hizo | Prueba |
+|---|---|---|---|
+| Escáner de reservas (`ReservationScanner.cs`) | Si se quita un horario de la plantilla, sus fechas ya creadas siguen activas y la app las ofrece («Quitar no borra fechas ni reservas»), pero la puerta las rechazaba («no es de esta puerta») | La puerta recibe también los horarios de la categoría «Service Times», donde «Editar plantilla» crea los horarios; siempre solo de su sede | En `Rock19Test` el filtro nuevo solo suma el horario 60 (sin fechas futuras); P3 153/153, P4 14/14 |
+| 5 bloques (`SundayServiceCapacityAdmin`, `ReservationScanner`, `CelebremosQrCheckIn`, `qrScanner`, `ticketScanner`) | Mensajes dinámicos sin `notranslate`: el Traductor los congela o los «corrige» (trampa 4) | `<span class="notranslate">` en avisos, resumen de «Generar», advertencias y errores | Bundles regenerados (12-04 11:58) con el `notranslate` |
+| `19.9.0_respaldo_bd.sql` | Correrlo otra vez **después** de C8/C10 (flecha arriba, «por si acaso») reemplazaba con `INIT` el único respaldo bueno, y la reversa restauraba el estado ya actualizado diciendo OK | **Candado de estado:** se niega si la BD ya no está como en A5 (migración core posterior, más de 296 de plugin «Rock» o ya con `SpecialDate`) | Se niega en `Rock19Test` (307, «sí») y pasa en BD de antes; respaldo completo OK en una BD desechable |
+| `19.9.0_reversa_restaurar_bd.sql` | Si una restauración se cortaba, `Rock18` quedaba en RESTORING y la siguiente corrida fallaba en `ALTER DATABASE` y **no restauraba** | El `ALTER … SINGLE_USER` va aparte y solo si está en línea; el `RESTORE … REPLACE` se intenta siempre; el estado final se lee sin romper la fila de resultado | En una BD desechable: desde RESTORING → «OK … restaurada»; desde ONLINE → igual |
+| `Invoke-SqlDesdeWeb.ps1` | La salida se escribía solo al final; dos corridas en el mismo minuto se pisaban; con errores SQL decía «LISTO» en verde y salía con 0 | Escribe cada línea al momento; nombre con segundos; con errores SQL: «TERMINÓ CON ERRORES SQL» en rojo y código 2; `-Salida` relativa se resuelve bien | Archivo leído a mitad de un `WAITFOR` ya con las líneas; candado → código 2 |
+| `19.9.0_preflight_bd_prod.sql` | El bloque 4 dejaba 2 errores SQL en prod (sin permiso, ya sabido) y «sesiones» daba 0 aunque hubiera conexiones (sin `VIEW SERVER STATE` solo se ve la propia) | Bloque 4 en `TRY/CATCH` con un aviso; la columna se llama `SesionesVisibles_NoConfiable` | Con un usuario sin permisos el `CATCH` atrapa el fallo y sigue; local en 0 errores |
+| `New-KitUpgrade.ps1` | El kit 19.9.0 llevaba la reversa de la 19.8.1 (sin candado: restauraría la BD del 27-nov); si `git diff` fallaba armaba un kit incompleto; un archivo movido dejaba la ruta vieja en el servidor sin aviso | Con `-Version 19.9.0` ya no lleva respaldo, reversa, preflight ni scripts de BD de la 19.8.1 (sí `19.8.1_linea_base.sql`, que usa C9); se detiene si git falla o la base no existe; `--no-renames` (un movido cuenta como borrado y lo detiene) | Kit rearmado (§5) |
+
+Quedan como riesgo aceptado, anotados donde aplican: otra conexión podría tomar la BD entre `SINGLE_USER` y el
+`RESTORE` (por eso el sitio va detenido: E2.1); E1 cancela también la reserva especial de quien tenga dos (E1); el
+candado de 8 h de la reversa (E2.2).
 
 ---
 
@@ -149,8 +168,10 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
       inconsistencias); bloques de TestCybersource en las páginas 850/851; 186 check-ins ese día, 0 holds. **12b: el
       hotfix 341 borrará 3 reglas** (comparar en D). **12: puede respaldar y restaurar** (dbcreator + db_owner).
       **Bloque 4 sin permiso** (`VIEW SERVER PERFORMANCE STATE`, errores SQL 300/297; igual que en la 19.8.1): el
-      espacio en disco del servidor SQL no se ve desde aquí, lo confirma el ensayo A5. Bloque 13: solo el horario 60
-      «Mega Sport Camp» repite lunes a viernes (es un campamento: correcto, no se toca).
+      espacio en disco del servidor SQL no se ve desde aquí, lo confirma el ensayo A5 (desde el 2026-12-04 el bloque 4
+      avisa en vez de dar error). Bloque 13: solo el horario 60 «Mega Sport Camp» repite lunes a viernes. **Corregido
+      el 2026-12-04 con Fredy:** ese horario es del check-in de VidAventura sin reserva, no de reservas de domingo; no
+      debe estar en la lista de reservas → ver **A7**.
 - [x] **A4. Llaves REST:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_llaves_rest.sql` (las que la 19.9 dejaría de aceptar).
       **Hecho 2026-12-04 10:27 — en OK:** 4 llaves, 0 sin confirmar, 0 bloqueadas, 0 inactivas: la 19.9 no rechaza ninguna.
 - [x] **A5. Ensayo del respaldo:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_respaldo_bd.sql` con el sitio arriba
@@ -165,8 +186,24 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
 - [x] **A6. Claude revisa A1–A5 y da el ir / no ir** por escrito. **2026-12-04 — prod: IR.** Criterios 1–4 en verde
       (A1–A5); 6–7 se deciden al fijar la fecha; 9 decidido. **Falta antes de armar el kit:** ~~P6 (pruebas de Fredy con iPad
       e impresora)~~ (hecho 2026-12-04), ~~repetir la precompilación de `RockWeb`~~ (hecho 2026-12-04 después de los cambios de Check-in
-      Manager y Family Hub: 0 errores, 45 advertencias, 521 páginas/controles), ~~§5 kit, P3/P4~~ (hecho 2026-12-04), P7 sobre el diff final. Si pasan más de ~7 días
+      Manager y Family Hub: 0 errores, 45 advertencias, 521 páginas/controles), ~~§5 kit, P3/P4~~ (hecho 2026-12-04), ~~P7 sobre el diff final~~ (hecho 2026-12-04; kit rearmado). Si pasan más de ~7 días
       hasta la ventana o alguien despliega algo en prod, repetir A1 y A3 (la revisión R de la ventana los repite de todos modos).
+- [ ] **A7. Sacar el horario 60 «Mega Sport Camp» de las reservas** (decidido con Fredy el 2026-12-04; se puede hacer
+      **ya, en la 19.8.1**, no depende de la ventana). Ese horario es para el **check-in de VidAventura sin reserva**
+      (lo usan 33 ubicaciones de check-in), no un servicio de domingo ni un especial; estaba en la lista de horarios de
+      los dos bloques de reservas. En la copia local de prod:
+      | Bloque | Página | Atributo «Allowed Schedule Ids» hoy | Dejar |
+      |---|---|---|---|
+      | 2032 «Sunday Service Capacity Admin» | 862 «Configuración Domingos» | `1,3,4,28,30,34,60` | `1,3,4,28,30,34` |
+      | 1606 «Reservation Scanner» | 863 «Domingos Scanner» | `1,3,4,28,30,34,35,60` | `1,3,4,28,30,34,35` |
+      1. Fredy abre la configuración de cada bloque en prod y **confirma que el valor sea el de la tabla** antes de
+         cambiarlo (si no coincide, quitar solo el `60` y avisar). Guardar.
+      2. **No tocar el horario 60** (el check-in lo usa) ni borrar sus 96 cupos viejos (24-ago a 27-nov, Punto Ilumina
+         Z.10) ni sus 49 reservas: son historia; ninguna fecha futura ni reserva activa.
+      3. Comprobar: Configuración Domingos ya no lista «Mega Sport Camp»; el check-in de VidAventura sigue igual.
+      Efecto en la 19.9.0: «Editar plantilla» arranca de la lista del bloque, así que el campamento ya no aparece (F3
+      solo lo comprueba). El cambio del escáner de P7 (horarios de «Service Times») también incluiría el 60, pero sin
+      fechas futuras no tiene efecto.
 
 ### Criterios de ir / no ir (todos)
 
@@ -246,6 +283,15 @@ PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwr
 - [ ] **R. Revisión final** (justo antes): diagnóstico rápido (sin inventario) y preflight otra vez; el kit íntegro contra
       su manifiesto (`distintos: 0`). **El kit es el código actual:** en la PC, `git diff --name-only <commit del kit>
       HEAD` solo debe listar documentos y herramientas (lección 18); si sale código, rearmar el kit.
+      **Herramientas del servidor = las del kit:** `C:\upgrade-19.9.0\herramientas\` tiene copias de A1–A5 (sin las
+      correcciones de P7). Reemplazar la carpeta entera por la `herramientas\` del kit (renombrar la vieja a
+      `herramientas_antes_P7`) y comprobar que los hashes coincidan:
+      ```powershell
+      $k = '\\tsclient\C\Users\Servr local Rock RMS\Documents\GitHub\<carpeta del kit>\herramientas'; $s = 'C:\upgrade-19.9.0\herramientas'
+      Compare-Object (Get-ChildItem $k -File | Get-FileHash | Select-Object @{n='N';e={Split-Path $_.Path -Leaf}}, Hash) `
+                     (Get-ChildItem $s -File | Get-FileHash | Select-Object @{n='N';e={Split-Path $_.Path -Leaf}}, Hash) -Property N, Hash
+      ```
+      Sin salida = iguales. En particular no debe estar `19.8.1_reversa_restaurar_bd.sql` (no tiene candado).
 - [ ] **C1. Mantenimiento:** copiar `app_offline-template.htm` a `app_offline.htm`; comprobar desde la PC.
 - [ ] **C2. Detener** sitio y pool.
 - [ ] **C3. Respaldo de la BD:** `19.9.0_respaldo_bd.sql` → «OK … con checksum». **Sin ese OK no se sigue.** Anotar el
@@ -311,13 +357,22 @@ reservas nuevas → **E1**.
       a la ventana de 6 días. Sin pérdida de datos. Para reactivar: C8 otra vez + reciclar.
       E1 no toca la plantilla guardada: si solo falla «Editar plantilla», no se usa (sin guardar, la página sigue con la
       lista del bloque) y se corrige en un despliegue aparte.
+      **Ojo (P7, 2026-12-04):** con el SP viejo, quien ya tenga **dos** reservas activas (la de domingo y una especial
+      hechas después de C8) y haga o cambie una reserva pierde **las dos** (el SP viejo cancela todas las activas de la
+      persona). Antes de E1, contar cuántas personas tienen dos activas (solo el número; guardar en un `.sql` y correr
+      con `Invoke-SqlDesdeWeb.ps1`) y, si hay alguna, decidir con el equipo cómo avisarles:
+      `SELECT COUNT(*) AS PersonasConDos FROM (SELECT pa.PersonId FROM dbo.SundayServiceReservation r JOIN dbo.PersonAlias pa ON pa.Id = r.PersonAliasId JOIN dbo.SundayServiceSlot s ON s.Id = r.SlotId WHERE r.Status = 1 AND s.OccurrenceDate >= CAST(GETDATE() AS date) GROUP BY pa.PersonId HAVING COUNT(*) > 1) x;`
 - [ ] **E2 — Todo a la 19.8.1** (decidirlo **temprano**: lo guardado desde C10 se pierde):
   1. `app_offline.htm` y detener sitio y pool.
   2. BD: `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_reversa_restaurar_bd.sql -BaseMaster` → «OK … restaurada», con el
      mismo «Estado respaldado» de C3 (núcleo 774, «Rock» 296, reservas especiales «no»). **Se niega** si el respaldo
      más reciente de ese archivo tiene más de 8 h (sería el del ensayo A5, no el de C3: el mensaje dice su fecha). Si
      de verdad hay que restaurar uno más viejo, Fredy sube `@MaxHoras` en el script sabiendo que se pierde lo guardado
-     desde esa fecha.
+     desde esa fecha. Por lo mismo **E2 se decide el mismo día de la ventana**: al día siguiente el candado se niega
+     también con el respaldo bueno de C3. Si una restauración se corta y `Rock18` queda en RESTORING, volver a correr
+     el mismo script (desde P7 la saca de ahí). El sitio y el pool **detenidos** (paso 1) son lo que impide que otra
+     conexión tome la BD entre `SINGLE_USER` y el `RESTORE`; el número de sesiones del preflight no sirve para
+     comprobarlo (sin permiso solo ve la propia).
   3. Archivos: renombrar `C:\inetpub\wwwroot` a `wwwroot_19.9_fallido` y copiar el respaldo C4 a la ruta original.
      (Si por algún motivo hay que correr un `.sql` después de renombrar, `Invoke-SqlDesdeWeb.ps1` necesita
      `-RockWeb C:\inetpub\wwwroot_19.9_fallido`.)
@@ -331,9 +386,10 @@ reservas nuevas → **E1**.
 - [ ] F1. Fredy pone «Aparece en la app desde» a los 4 servicios de Navidad (Configuración Domingos → Servicios
       especiales → Editar).
 - [ ] F2. Primera semana: `ExceptionLog` a diario y la revisión A2 otra vez al domingo siguiente para comparar.
-- [ ] F3. Revisar en prod los horarios «Domingo 7:00 h» (en la copia local repite todos los días; desde el 2026-12-03 la
-      plantilla igual crea solo el domingo y lo avisa) y «Mega Sport Camp» (diario, sin día). Luego **Editar plantilla**:
-      quitar «Mega Sport Camp», revisar capacidades y **Guardar plantilla**.
+- [ ] F3. Revisar en prod el horario «Domingo 7:00 h» (en la copia local repite todos los días; desde el 2026-12-03 la
+      plantilla igual crea solo el domingo y lo avisa). Luego **Editar plantilla**: comprobar que **no** aparezca «Mega
+      Sport Camp» (A7; si aparece, quitarlo: es del check-in de VidAventura, no de reservas), revisar capacidades y
+      **Guardar plantilla**.
 - [ ] F3b. **Trabajo nocturno de cupos** (después de F3: sin plantilla guardada el trabajo no crea nada). Ya viene dentro
       de `Rock.Blocks.dll`; no lleva script ni archivos aparte. Requisito: P3b hecho en local.
   1. Administración → Trabajos programados (Admin Tools → System Settings → Jobs Administration) → agregar uno nuevo:

@@ -24,7 +24,7 @@
                         </span>
                     </header>
 
-                    <NotificationBox v-if="err" alertType="danger" class="mb-3">{{ err }}</NotificationBox>
+                    <NotificationBox v-if="err" alertType="danger" class="mb-3"><span class="notranslate">{{ err }}</span></NotificationBox>
 
                     <!-- ===== LISTA DE EVENTOS ===== -->
                     <section v-if="view === 'list'">

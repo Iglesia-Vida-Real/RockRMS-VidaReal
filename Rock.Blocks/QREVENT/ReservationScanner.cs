@@ -643,11 +643,18 @@ WHERE r.ReservationCode = @ReservationCode";
         /// servicios especiales creados desde Configuración Domingos (categoría
         /// <see cref="SundayServiceCapacityAdmin.SpecialServiceCategoryGuid"/>, parámetro
         /// <c>@SpecialGuid</c>). Así un servicio especial tampoco obliga a editar este bloque.
+        /// [VidaReal 2026-12-04, revisión P7] También los horarios de la categoría «Service Times» de Rock,
+        /// que es donde «Editar plantilla» crea los horarios nuevos: si después se quita uno de la
+        /// plantilla, sus fechas ya creadas siguen activas y la app las sigue ofreciendo («Quitar no borra
+        /// fechas ni reservas»), así que la puerta debe seguir recibiéndolas. Siempre junto con
+        /// <c>slot.CampusId = @CampusId</c>: solo cupos de esta sede. La GUID es la constante de Rock
+        /// (no viene del usuario).
         /// </summary>
         private static string BuildScheduleFilter( List<int> allowedScheduleIds )
         {
             return "( slot.ScheduleId IN (" + string.Join( ",", allowedScheduleIds ) + ")"
-                + " OR sch.CategoryId IN ( SELECT c.Id FROM dbo.Category c WHERE c.[Guid] = @SpecialGuid ) )";
+                + " OR sch.CategoryId IN ( SELECT c.Id FROM dbo.Category c WHERE c.[Guid] = @SpecialGuid"
+                + " OR c.[Guid] = '" + Rock.SystemGuid.Category.SCHEDULE_SERVICE_TIMES + "' ) )";
         }
 
         private static TimeSpan? ExtractTimeFromICal( string iCal )

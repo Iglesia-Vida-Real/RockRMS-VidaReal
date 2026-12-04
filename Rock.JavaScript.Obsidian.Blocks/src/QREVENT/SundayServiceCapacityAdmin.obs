@@ -582,16 +582,16 @@
                                 </label>
 
                                 <div class="caPreviewBar">
-                                    <div class="caPreviewText">{{ previewText }}</div>
+                                    <div class="caPreviewText"><span class="notranslate">{{ previewText }}</span></div>
                                     <RockButton btnType="primary" @click="generate" :disabled="genBusy || previewTotal === 0">
                                         {{ genBusy ? "Aplicando…" : "Aplicar plantilla" }}
                                     </RockButton>
                                 </div>
 
                                 <NotificationBox v-if="genResult" :alertType="genResult.kind" class="caGenResult">
-                                    <div>{{ genResult.summary }}</div>
+                                    <div><span class="notranslate">{{ genResult.summary }}</span></div>
                                     <ul v-if="genResult.warnings.length" class="caWarnList">
-                                        <li v-for="(w, i) in genResult.warnings.slice(0, 8)" :key="i">{{ w }}</li>
+                                        <li v-for="(w, i) in genResult.warnings.slice(0, 8)" :key="i"><span class="notranslate">{{ w }}</span></li>
                                         <li v-if="genResult.warnings.length > 8">… y {{ genResult.warnings.length - 8 }} advertencias más.</li>
                                     </ul>
                                 </NotificationBox>
@@ -691,7 +691,7 @@
 
                 <!-- Toast: fuera de .caContainer, que es contenedor de consultas (container-type) y fijaría el «position: fixed» a él. -->
                 <div v-if="toast.show" class="caToast" :class="toast.kind">
-                    {{ toast.message }}
+                    <span class="notranslate">{{ toast.message }}</span>
                 </div>
             </div>
         </template>

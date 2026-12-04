@@ -67,8 +67,21 @@ END;
 PRINT N'Candado de antigüedad: OK (respaldo terminado el ' + CONVERT(nvarchar(19), @termino, 120) + N').';
 
 PRINT N'== Restaurando ' + @bd + N' desde ' + @archivo + N' (' + CONVERT(nvarchar(19), @inicio, 120) + N')';
+-- [2026-12-04, revisión P7] Si una restauración anterior se cortó, Rock18 queda en RESTORING: ahí ALTER DATABASE falla
+-- (no hay conexiones que sacar) y antes se saltaba el RESTORE. Ahora el ALTER va aparte y solo si la BD está en línea;
+-- el RESTORE ... REPLACE se intenta igual y es lo que la saca de RESTORING.
+DECLARE @estadoAntes nvarchar(60) = (SELECT state_desc FROM sys.databases WHERE name = @bd);
+PRINT N'Estado de ' + @bd + N' antes de restaurar: ' + ISNULL(@estadoAntes, N'(no existe)');
+IF @estadoAntes = N'ONLINE'
+BEGIN
+    BEGIN TRY
+        ALTER DATABASE [Rock18] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+    END TRY
+    BEGIN CATCH
+        PRINT N'SINGLE_USER: ' + ERROR_MESSAGE() + N' (se intenta restaurar igual).';
+    END CATCH;
+END;
 BEGIN TRY
-    ALTER DATABASE [Rock18] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
     RESTORE DATABASE [Rock18] FROM DISK = @archivo WITH REPLACE, CHECKSUM, STATS = 10;
     SET @ok = 1;
 END TRY
@@ -76,16 +89,33 @@ BEGIN CATCH
     PRINT N'FALLÓ LA RESTAURACIÓN: ' + ERROR_MESSAGE();
 END CATCH;
 
--- Siempre dejar la BD abierta a todos, haya salido bien o no.
-BEGIN TRY ALTER DATABASE [Rock18] SET MULTI_USER; END TRY BEGIN CATCH PRINT N'MULTI_USER: ' + ERROR_MESSAGE(); END CATCH;
+-- Siempre dejar la BD abierta a todos, haya salido bien o no (si está en línea).
+IF (SELECT state_desc FROM sys.databases WHERE name = @bd) = N'ONLINE'
+BEGIN
+    BEGIN TRY ALTER DATABASE [Rock18] SET MULTI_USER; END TRY BEGIN CATCH PRINT N'MULTI_USER: ' + ERROR_MESSAGE(); END CATCH;
+END;
 
--- Mismas columnas que «Estado respaldado» de 19.9.0_respaldo_bd.sql: deben coincidir.
+-- Mismas columnas que «Estado respaldado» de 19.9.0_respaldo_bd.sql: deben coincidir. Se leen solo si la BD está en
+-- línea (en RESTORING consultar sus tablas da error y antes se perdía la fila de resultado).
+DECLARE @ultimaCore nvarchar(150), @pluginRock int, @reservas nvarchar(2);
+IF (SELECT state_desc FROM sys.databases WHERE name = @bd) = N'ONLINE'
+BEGIN
+    BEGIN TRY
+        EXEC sp_executesql N'SELECT @u = (SELECT TOP 1 MigrationId FROM [Rock18].dbo.__MigrationHistory ORDER BY MigrationId DESC),
+                                    @p = (SELECT COUNT(*) FROM [Rock18].dbo.PluginMigration WHERE PluginAssemblyName = ''Rock''),
+                                    @r = CASE WHEN COL_LENGTH( ''Rock18.dbo.SundayServiceReservation'', ''SpecialDate'' ) IS NULL THEN ''no'' ELSE ''sí'' END',
+            N'@u nvarchar(150) OUTPUT, @p int OUTPUT, @r nvarchar(2) OUTPUT', @u = @ultimaCore OUTPUT, @p = @pluginRock OUTPUT, @r = @reservas OUTPUT;
+    END TRY
+    BEGIN CATCH
+        PRINT N'No se pudo leer el estado de ' + @bd + N': ' + ERROR_MESSAGE();
+    END CATCH;
+END;
 SELECT d.name AS BD, d.state_desc AS Estado, d.user_access_desc AS Acceso,
-       (SELECT TOP 1 MigrationId FROM [Rock18].dbo.__MigrationHistory ORDER BY MigrationId DESC) AS UltimaMigracionCore,
-       (SELECT COUNT(*) FROM [Rock18].dbo.PluginMigration WHERE PluginAssemblyName = 'Rock') AS PluginMigracionesRock,
-       CASE WHEN COL_LENGTH( 'Rock18.dbo.SundayServiceReservation', 'SpecialDate' ) IS NULL THEN 'no' ELSE 'sí' END AS ScriptReservasEspeciales,
+       @ultimaCore AS UltimaMigracionCore, @pluginRock AS PluginMigracionesRock, @reservas AS ScriptReservasEspeciales,
        CASE WHEN @ok = 1 AND d.state_desc = 'ONLINE' AND d.user_access_desc = 'MULTI_USER'
                  AND EXISTS ( SELECT 1 FROM msdb.dbo.restorehistory rh WHERE rh.destination_database_name = @bd AND rh.restore_date >= DATEADD(second, -5, @inicio) )
             THEN 'OK: Rock18 restaurada desde el respaldo de antes de la 19.9.0 (comparar con «Estado respaldado»)'
             ELSE 'REVISAR: la restauración no quedó bien (ver mensajes)' END AS Resultado
 FROM sys.databases d WHERE d.name = @bd;
+IF NOT EXISTS (SELECT 1 FROM sys.databases WHERE name = @bd)
+    SELECT 'REVISAR: ' + @bd + ' no existe después de la restauración (ver mensajes)' AS Resultado;

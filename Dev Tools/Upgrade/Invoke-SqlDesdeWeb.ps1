@@ -36,8 +36,10 @@ $cfg = Join-Path $RockWeb 'web.ConnectionStrings.config'
 if (-not (Test-Path -LiteralPath $cfg)) { throw "No existe $cfg" }
 if (-not $Salida) {
     $Salida = Join-Path ([Environment]::GetFolderPath('Desktop')) (
-        [IO.Path]::GetFileNameWithoutExtension($sqlPath) + '_resultado_' + (Get-Date -Format 'yyyyMMdd_HHmm') + '.txt')
+        [IO.Path]::GetFileNameWithoutExtension($sqlPath) + '_resultado_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '.txt')
 }
+# Ruta completa según la carpeta actual de PowerShell ([IO.File] usaría la del proceso, que puede ser otra).
+$Salida = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Salida)
 $raiz = (Resolve-Path -LiteralPath $RockWeb).ProviderPath.TrimEnd('\')
 if (([IO.Path]::GetFullPath($Salida)).StartsWith($raiz + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'La salida no puede quedar dentro de RockWeb.' }
 
@@ -50,8 +52,14 @@ if ($BaseMaster) { $csb['Initial Catalog'] = 'master' }
 $baseDestino = $csb['Initial Catalog']
 
 $sb = New-Object System.Text.StringBuilder
+# [2026-12-04, revisión P7] Cada línea se escribe en el archivo en el momento (antes solo al final): si se cierra la
+# ventana o se mata el proceso a mitad de un BACKUP/RESTORE, el archivo dice hasta dónde llegó. El nombre lleva segundos
+# para que una segunda corrida en el mismo minuto no borre la primera.
+[IO.File]::WriteAllText($Salida, '', (New-Object System.Text.UTF8Encoding($true)))
+$utf8SinBom = New-Object System.Text.UTF8Encoding($false)
 function Out-Linea([string]$t, [string]$color) {
     [void]$sb.AppendLine($t)
+    [IO.File]::AppendAllText($Salida, $t + "`r`n", $utf8SinBom)
     if ($color) { Write-Host $t -ForegroundColor $color } else { Write-Host $t }
 }
 Out-Linea ("Invoke-SqlDesdeWeb — {0} — {1} — BD: {2} (cadena RockContext del sitio; no se muestra)" -f
@@ -106,4 +114,10 @@ if ($fallo) {
 $revisar = ([regex]::Matches($sb.ToString(), 'REVISAR')).Count
 $errores = ([regex]::Matches($sb.ToString(), 'ERROR SQL')).Count
 Write-Host ''
-Write-Host "LISTO. Resultado: $Salida   (líneas REVISAR: $revisar, errores SQL: $errores)" -ForegroundColor Green
+# [2026-12-04, revisión P7] Con errores SQL (p. ej. un candado que se negó) ya no sale «LISTO» en verde ni código 0.
+if ($errores -gt 0) {
+    Write-Host "TERMINÓ CON ERRORES SQL ($errores): leer los mensajes en rojo. Resultado: $Salida   (líneas REVISAR: $revisar)" -ForegroundColor Red
+    exit 2
+}
+$colorFin = if ($revisar -gt 0) { 'Yellow' } else { 'Green' }
+Write-Host "LISTO. Resultado: $Salida   (líneas REVISAR: $revisar, errores SQL: $errores)" -ForegroundColor $colorFin

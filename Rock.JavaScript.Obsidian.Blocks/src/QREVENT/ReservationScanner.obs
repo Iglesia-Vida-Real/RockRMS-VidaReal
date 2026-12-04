@@ -105,7 +105,7 @@
                     </div>
 
                     <div v-if="err" class="rsErr">
-                        <NotificationBox alertType="danger">{{ err }}</NotificationBox>
+                        <NotificationBox alertType="danger"><span class="notranslate">{{ err }}</span></NotificationBox>
                     </div>
                 </div>
 

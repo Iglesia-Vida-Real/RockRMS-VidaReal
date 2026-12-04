@@ -56,19 +56,26 @@ function New-Herramientas([string]$kit) {
     $h = Join-Path $kit 'herramientas'
     if (Test-Path -LiteralPath $h) { throw "Ya existe $h (borrarla a mano si se quiere regenerar)." }
     New-Item -ItemType Directory $h | Out-Null
-    foreach ($f in 'Dev Tools\Upgrade\Get-DiagnosticoServidor.ps1', 'Dev Tools\Upgrade\Get-RockWebInventario.ps1',
-                   'Dev Tools\Upgrade\New-WebConfigFusionado.ps1', 'Dev Tools\Upgrade\Get-MuestrasProd.ps1', 'Dev Tools\Upgrade\Invoke-SqlDesdeWeb.ps1',
+    $comunes = @('Dev Tools\Upgrade\Get-DiagnosticoServidor.ps1', 'Dev Tools\Upgrade\Get-RockWebInventario.ps1',
+                 'Dev Tools\Upgrade\Get-MuestrasProd.ps1', 'Dev Tools\Upgrade\Invoke-SqlDesdeWeb.ps1',
+                 'Dev Tools\Upgrade\19.8.1_linea_base.sql',
+                 'docs\HANDOFF\upgrade-19.8.1\CHECKLIST_PRODUCCION_19.8.1.md', 'docs\HANDOFF\upgrade-19.8.1\GUIA_FALLAS_PAGOS_19.8.1.md')
+    # [2026-12-04, revisión P7] El kit 19.9.0 ya NO lleva el respaldo ni la reversa de la 19.8.1 (la reversa vieja no
+    # tiene candado: un error de un carácter en una emergencia restauraría la BD del 27-nov), ni los scripts de la 19.8.1
+    # que escriben en la BD. 19.8.1_linea_base.sql sí: lo usa el paso C9.
+    $soloV1981 = @('Dev Tools\Upgrade\New-WebConfigFusionado.ps1',
                    'Dev Tools\Upgrade\19.8.1_preflight_bd_prod.sql', 'Dev Tools\Upgrade\19.8.1_respaldo_bd.sql',
-                   'Dev Tools\Upgrade\19.8.1_reversa_restaurar_bd.sql', 'Dev Tools\Upgrade\19.8.1_linea_base.sql',
-                   'Dev Tools\Upgrade\19.8.1_job_reemplazo_bloques_huerfanos.sql', 'Dev Tools\Sql\QREVENT_SundayService_SlotSettings.sql',
-                   'docs\HANDOFF\upgrade-19.8.1\CHECKLIST_PRODUCCION_19.8.1.md', 'docs\HANDOFF\upgrade-19.8.1\GUIA_FALLAS_PAGOS_19.8.1.md',
+                   'Dev Tools\Upgrade\19.8.1_reversa_restaurar_bd.sql',
+                   'Dev Tools\Upgrade\19.8.1_job_reemplazo_bloques_huerfanos.sql', 'Dev Tools\Sql\QREVENT_SundayService_SlotSettings.sql')
+    $lista = if ($Version -eq '19.8.1') { $comunes + $soloV1981 } else { $comunes }
+    foreach ($f in $lista + @(
                    # 19.8.1 -> 19.9.0 (2026-12-03): PLAN_ACTUALIZACION_19.9.0.md
                    'Dev Tools\Upgrade\19.9.0_preflight_bd_prod.sql', 'Dev Tools\Upgrade\19.9.0_revision_prod.sql',
                    'Dev Tools\Upgrade\19.9.0_llaves_rest.sql', 'Dev Tools\Upgrade\19.9.0_respaldo_bd.sql',
                    'Dev Tools\Upgrade\19.9.0_reversa_restaurar_bd.sql', 'Dev Tools\Upgrade\19.9.0_humo.ps1',
                    'Dev Tools\Upgrade\19.9.0_humo_bd.sql', 'Dev Tools\Sql\QREVENT_SundayService_ReservasEspeciales.sql',
                    'Dev Tools\Sql\QREVENT_SundayService_ReservasEspeciales_REVERSA.sql',
-                   'docs\HANDOFF\upgrade-19.9.0\PLAN_ACTUALIZACION_19.9.0.md', 'docs\HANDOFF\upgrade-19.9.0\PRUEBAS_LOCALES_19.9.0.md') {
+                   'docs\HANDOFF\upgrade-19.9.0\PLAN_ACTUALIZACION_19.9.0.md', 'docs\HANDOFF\upgrade-19.9.0\PRUEBAS_LOCALES_19.9.0.md')) {
         Copy-Item -LiteralPath (Join-Path $repo $f) -Destination $h
     }
     # Plantillas de web.config tal como están en git (bytes exactos): la nueva (HEAD) y la de la base ($Base).
@@ -84,7 +91,11 @@ function New-Herramientas([string]$kit) {
 
 Push-Location $repo
 try {
-    if (git status --porcelain) { throw 'El repo tiene cambios sin commitear: el kit debe salir de un commit (ver la ayuda: checkin-theme.css).' }
+    $sucio = git status --porcelain
+    if ($LASTEXITCODE -ne 0) { throw "git status falló (código $LASTEXITCODE)." }
+    git rev-parse --verify --quiet "$Base^{commit}" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "No existe la base '$Base' en este repo." }
+    if ($sucio) { throw 'El repo tiene cambios sin commitear: el kit debe salir de un commit (ver la ayuda: checkin-theme.css).' }
     if (-not [IO.Path]::IsPathRooted($Destino)) { $Destino = Join-Path (Get-Location) $Destino }
     $Destino = [IO.Path]::GetFullPath($Destino)
     if ($Destino.StartsWith($repo + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'El destino debe quedar fuera del repo.' }
@@ -117,7 +128,12 @@ try {
     }
 
     # 3. Versionados cambiados contra la base (web.config lo fusiona TI)
-    git diff --name-only --diff-filter=AMR $Base HEAD -- RockWeb | Where-Object { $_ -ne 'RockWeb/web.config' } |
+    # [2026-12-04, revisión P7] --no-renames: un archivo movido cuenta como alta + baja, así la baja la detecta el
+    # control del paso 5 (antes viajaba solo la ruta nueva y la vieja quedaba en el servidor sin que nadie lo supiera).
+    # Y si git falla (base mal escrita), se detiene: antes una lista vacía armaba un kit incompleto sin avisar.
+    $cambiados = @(git diff --no-renames --name-only --diff-filter=AM $Base HEAD -- RockWeb)
+    if ($LASTEXITCODE -ne 0) { throw "git diff contra $Base falló (código $LASTEXITCODE). ¿Existe la rama/commit base?" }
+    $cambiados | Where-Object { $_ -ne 'RockWeb/web.config' } |
         ForEach-Object { Copy-Relativo ($_.Substring('RockWeb/'.Length) -replace '/', '\') }
 
     # 4. Control: nada que no deba viajar
@@ -132,8 +148,13 @@ try {
         if ($Base -ne 'hotfix-18.1') { throw "Con -Version 19.8.1 la base es hotfix-18.1 (vino $Base). ¿Faltó -Version 19.9.0?" }
         Copy-Item 'docs\HANDOFF\upgrade-19.8.1\quitar_del_servidor.txt' $Destino
     }
-    elseif (git diff --name-only --diff-filter=D $Base HEAD -- RockWeb) {
-        throw "Entre $Base y HEAD se borraron archivos de RockWeb: este kit no los retira. Revisar y agregar un paso de retiro al plan."
+    else {
+        $borrados = @(git diff --no-renames --name-only --diff-filter=D $Base HEAD -- RockWeb)
+        if ($LASTEXITCODE -ne 0) { throw "git diff contra $Base falló (código $LASTEXITCODE)." }
+        if ($borrados) {
+            $borrados | ForEach-Object { Write-Host "BORRADO O MOVIDO: $_" -ForegroundColor Red }
+            throw "Entre $Base y HEAD se borraron o movieron archivos de RockWeb: este kit no los retira. Revisar y agregar un paso de retiro al plan."
+        }
     }
     $man = Get-ChildItem $dst -Recurse -File -Force | ForEach-Object {
         [pscustomobject]@{ Ruta = $_.FullName.Substring($dst.Length + 1); Bytes = $_.Length; SHA256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash }

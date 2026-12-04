@@ -26,6 +26,21 @@ BEGIN
     RETURN;
 END;
 
+-- [2026-12-04, revisión P7] Candado: solo se respalda la BD de ANTES de la actualización. Si alguien lo vuelve a
+-- correr después de C8/C10 (flecha arriba en la consola, «por si acaso»), con INIT reemplazaría el único respaldo bueno
+-- y la reversa restauraría el estado ya actualizado diciendo OK. Estado de antes (A5, 2026-12-04): última migración core
+-- 202605122315282_UpdateExistingToCoreAzureBlobStorageProvider, 296 migraciones de plugin «Rock», sin SpecialDate.
+DECLARE @MaxPluginRock int = 296;
+DECLARE @UltimaCoreAntes nvarchar(150) = N'202605122315282_UpdateExistingToCoreAzureBlobStorageProvider';
+DECLARE @ultimaCore nvarchar(150) = (SELECT TOP 1 MigrationId FROM dbo.__MigrationHistory ORDER BY MigrationId DESC);
+DECLARE @pluginRock int = (SELECT COUNT(*) FROM dbo.PluginMigration WHERE PluginAssemblyName = 'Rock');
+IF COL_LENGTH( 'dbo.SundayServiceReservation', 'SpecialDate' ) IS NOT NULL OR @pluginRock > @MaxPluginRock OR @ultimaCore > @UltimaCoreAntes
+BEGIN
+    RAISERROR(N'La BD ya no está como antes de la 19.9.0 (migración core %s, %d de plugin «Rock», o ya tiene el script de reservas). Respaldarla ahora reemplazaría el respaldo bueno de antes. No se hizo nada.', 16, 1, @ultimaCore, @pluginRock);
+    RETURN;
+END;
+PRINT N'Candado de estado: OK (la BD sigue como antes de la 19.9.0).';
+
 DECLARE @dir nvarchar(260) = CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(260));
 DECLARE @archivo nvarchar(400) = @dir + N'\' + @bd + N'_antes_19.9.0.bak';
 DECLARE @inicio datetime = GETDATE();

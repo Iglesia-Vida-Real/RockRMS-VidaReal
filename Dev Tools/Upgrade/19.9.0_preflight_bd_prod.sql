@@ -32,12 +32,19 @@ SELECT type_desc AS Tipo, name AS ArchivoLogico,
 FROM sys.database_files;
 
 PRINT '== 4. Espacio libre en los discos de la BD (el .bak COPY_ONLY + crecimiento del log)';
-SELECT DISTINCT vs.volume_mount_point AS Disco,
-       CAST(vs.total_bytes / 1048576 AS bigint) AS MB_total,
-       CAST(vs.available_bytes / 1048576 AS bigint) AS MB_libres,
-       CASE WHEN vs.available_bytes / 1048576 > 3 * (SELECT SUM(size) * 8 / 1024 FROM sys.database_files)
-            THEN 'OK' ELSE 'REVISAR: poco espacio para .bak + crecimiento del log' END AS Resultado
-FROM sys.database_files f CROSS APPLY sys.dm_os_volume_stats(DB_ID(), f.file_id) vs;
+-- Necesita VIEW SERVER PERFORMANCE STATE; la cuenta del sitio en prod no lo tiene (A3, 2026-12-04): se avisa en vez
+-- de dejar 2 errores SQL. El espacio lo confirma el ensayo del respaldo (A5).
+BEGIN TRY
+    SELECT DISTINCT vs.volume_mount_point AS Disco,
+           CAST(vs.total_bytes / 1048576 AS bigint) AS MB_total,
+           CAST(vs.available_bytes / 1048576 AS bigint) AS MB_libres,
+           CASE WHEN vs.available_bytes / 1048576 > 3 * (SELECT SUM(size) * 8 / 1024 FROM sys.database_files)
+                THEN 'OK' ELSE 'REVISAR: poco espacio para .bak + crecimiento del log' END AS Resultado
+    FROM sys.database_files f CROSS APPLY sys.dm_os_volume_stats(DB_ID(), f.file_id) vs;
+END TRY
+BEGIN CATCH
+    PRINT 'Sin permiso para ver el disco del servidor SQL (' + ERROR_MESSAGE() + '). No es un fallo: lo confirma el ensayo del respaldo (A5).';
+END CATCH;
 
 PRINT '== 5. Últimos respaldos registrados en msdb (debe aparecer el automático diario y, tras el ensayo, el de antes_19.9.0)';
 SELECT TOP 6 bs.type AS Tipo /* D=completo, I=diferencial, L=log */, bs.is_copy_only AS CopyOnly,
@@ -103,7 +110,9 @@ FROM dbo.Block b JOIN dbo.BlockType bt ON bt.Id = b.BlockTypeId
 WHERE bt.Path LIKE '%TestCybersource%';
 
 PRINT '== 11. Actividad en este momento (el día de la ventana debe estar en 0 o casi)';
-SELECT COUNT(*) AS SesionesALaBD FROM sys.dm_exec_sessions WHERE database_id = DB_ID() AND session_id <> @@SPID;
+-- Sin VIEW SERVER STATE la cuenta solo ve su propia sesión: este número siempre da 0 en prod y NO prueba que no haya
+-- otras conexiones (revisión P7, 2026-12-04). Se deja como referencia; lo que vale es el sitio detenido.
+SELECT COUNT(*) AS SesionesVisibles_NoConfiable FROM sys.dm_exec_sessions WHERE database_id = DB_ID() AND session_id <> @@SPID;
 SELECT COUNT(*) AS CheckInsAbiertosHoy FROM dbo.Attendance
 WHERE StartDateTime >= CAST(GETDATE() AS date) AND EndDateTime IS NULL AND DidAttend = 1;
 SELECT COUNT(*) AS HoldsVigentes FROM dbo.SundayServiceHold WHERE ExpiresDateTime > GETDATE();

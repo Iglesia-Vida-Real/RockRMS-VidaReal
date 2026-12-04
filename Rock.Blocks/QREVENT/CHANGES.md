@@ -1,6 +1,6 @@
 # QREVENT — Modulo de Check-in con QR (Backend)
 
-Última actualización: 2026-12-03 (d) (job que crea solo los cupos que faltan de las próximas semanas, ver la última sección; antes: plantilla de horarios guardada por sede y su pantalla más clara)
+Última actualización: 2026-12-04 (revisión P7: el escáner recibe los horarios de «Service Times»; antes, 2026-12-03 (d): job que crea solo los cupos que faltan de las próximas semanas, ver la última sección; antes: plantilla de horarios guardada por sede y su pantalla más clara)
 
 ## Que es QREVENT
 
@@ -126,7 +126,8 @@ cierre los slots del domingo anterior; no esta escrito.
 - `AllowedScheduleIds`: Lista CSV de ScheduleIds permitidos (ej: `7,9,11,13,18`). **Desde 2026-11-20**
   el escaner acepta ademas los slots cuyo Schedule esta en la categoria de servicios especiales
   (`SundayServiceCapacityAdmin.SpecialServiceCategoryGuid`), sin agregarlos a esta lista. **Desde 2026-12-03**
-  acepta tambien los horarios de la plantilla guardada de su sede (ver la ultima seccion).
+  acepta tambien los horarios de la plantilla guardada de su sede, y **desde 2026-12-04** los de la categoria
+  «Service Times» de Rock (ver las ultimas secciones).
 
 **Block Actions:**
 - `GetActiveSlot()`: Devuelve el slot activo o informacion del proximo horario. El "Proximo: ..." se ordena por la hora real resuelta del iCalendar, no por `ScheduleId`.
@@ -1320,3 +1321,24 @@ datos); es el mismo `try/catch` por sede.
 
 **Despliegue.** Solo `Rock.Blocks.dll` (con los demás DLL del fork del mismo build). Después se crea el trabajo a mano:
 `PLAN_ACTUALIZACION_19.9.0.md`, paso F3b. Mientras el trabajo no exista o esté inactivo, nada cambia.
+
+## 2026-12-04 — Revisión P7: el escáner recibe los horarios de «Service Times» y textos dinámicos con `notranslate`
+
+**Escáner (`ReservationScanner.cs`, `BuildScheduleFilter`).** Si se quita un horario de la plantilla, sus fechas ya
+creadas siguen activas y la app las sigue ofreciendo (la pantalla lo dice: «Quitar no borra fechas ni reservas»), pero
+la puerta solo recibía los horarios del atributo, los de la plantilla guardada y los especiales: a esas personas les
+decía que el código no era de esta puerta. Ahora el filtro acepta también los horarios de la categoría de Rock «Service
+Times» (`Rock.SystemGuid.Category.SCHEDULE_SERVICE_TIMES`), que es donde «Editar plantilla» crea los horarios nuevos.
+Sigue siempre junto con `slot.CampusId = @CampusId`: solo cupos de la sede de la puerta. La GUID es la constante de Rock
+(se concatena; no viene del usuario). Lo usan las tres consultas del escáner (cupo activo, próximo horario y la reserva
+escaneada).
+
+Comprobado en `Rock19Test` (2026-12-04): con la lista del bloque 1606 sin el 60, el filtro nuevo solo agrega el horario
+60 «Mega Sport Camp» (96 cupos viejos, ninguno futuro: sin efecto). Ese horario sale de las listas de reservas en el paso
+A7 del plan (es del check-in de VidAventura sin reserva). P3 153/153; P4 HTTP 14/14 y BD sin errores nuevos de reservas.
+
+**Bundles.** `<span class="notranslate">` en los textos dinámicos que faltaban (trampa 4 del CLAUDE.md):
+`SundayServiceCapacityAdmin.obs` (aviso flotante, texto de la vista previa, resumen y advertencias de «Generar»),
+`ReservationScanner.obs`, `CelebremosQrCheckIn.obs`, `qrScanner.obs` (dos) y `Eventos/ticketScanner.obs` (error).
+
+**Despliegue.** Con el kit de la 19.9.0 (`Rock.Blocks.dll` + los 5 bundles del mismo build).

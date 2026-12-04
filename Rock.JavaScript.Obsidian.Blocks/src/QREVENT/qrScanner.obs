@@ -38,7 +38,7 @@
 
                     <div v-if="err" class="mt-2">
                         <NotificationBox alertType="danger">
-                            {{ err }}
+                            <span class="notranslate">{{ err }}</span>
                         </NotificationBox>
                     </div>
 
@@ -95,7 +95,7 @@
 
                     <div v-if="err" class="mt-2">
                         <NotificationBox alertType="danger">
-                            {{ err }}
+                            <span class="notranslate">{{ err }}</span>
                         </NotificationBox>
                     </div>
 
