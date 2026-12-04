@@ -1,7 +1,7 @@
 # Plan de actualización de producción: Rock 19.8.1 → 19.9.0 + reservas especiales
 
 **Responsable y aprobador:** Fredy Ramirez. **Estado:** **APROBADO por Fredy Ramirez el 2026-12-03.** Fase A completa
-(A6 = ir), P7 hecha y kit `kit_19.9.0_2026-12-04_P7` listo. **Ventana: lunes 2026-12-07** (hora por fijar); el
+(A6 = ir), P7 hecha y kit `kit_19.9.0_2026-12-04_P7` listo. **Ventana: lunes 2026-12-07 a las 8:30**; el
 viernes 2026-12-04 se deja hecha la fase B (§5b). Nada de la ventana se ha hecho todavía en producción.
 
 **Rama:** `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`. **La rama `Produccion_RockRMS_VidaReal_v19.8.1` NO se toca**
@@ -225,7 +225,7 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
 | 3 | El ensayo del respaldo dio OK y la cuenta puede respaldar **y restaurar** (bloque 12) |
 | 4 | Diagnóstico sin DLLs del fork distintas a las del kit del 27-nov (nadie desplegó algo aparte) |
 | 5 | P2–P6 en verde |
-| 6 | Fuera de horario: no sábado noche ni domingo; sin check-in ni venta grande en curso. **Antes del 18-dic** (la Navidad abre reservas). **Fecha: lunes 2026-12-07** (Fredy, 2026-12-04) |
+| 6 | Fuera de horario: no sábado noche ni domingo; sin check-in ni venta grande en curso. **Antes del 18-dic** (la Navidad abre reservas). **Fecha: lunes 2026-12-07 a las 8:30** (Fredy, 2026-12-04; el Mega Sport Camp terminó el 4-dic, sin check-in ese lunes) |
 | 7 | Fredy disponible ~2 h seguidas con acceso al servidor web |
 | 8 | Precompilación completa de `RockWeb` con 0 errores y A1b en verde (hechos 2026-12-04; repetir la precompilación si cambia código antes del kit) |
 | 9 | Jobs apagados durante la ventana: **decidido por Fredy (2026-12-04), opción (b)** — pasos C7 y D8 |
@@ -290,7 +290,10 @@ de semana y es antes del 18-dic). Hora: la fija Fredy, fuera de horario y sin ch
 conteos): los lunes hay 129–239 check-ins entre ~07:30 y ~14:45 (último: 14:44, 13:59, 14:17), casi todos temprano (el
 viernes 4-dic: 189 a las 09:57). Recomendación de Claude: **lunes 15:00** (después del último check-in; ~3 h hasta las
 18:00, y E2 se puede decidir el mismo día). Si se queda a las 8:30, el check-in de ese lunes va en papel con el
-ministerio avisado. **Decisión final de Fredy: pendiente.**
+ministerio avisado. **Decisión final de Fredy (2026-12-04): lunes 2026-12-07 a las 8:30.** Esos check-ins de entre
+semana eran del Mega Sport Camp (horario 60, lunes a viernes), que **terminó el viernes 2026-12-04**: el lunes ya no
+abre check-in de VidAventura. Igual, en B6 (antes de C1) se confirma que ningún kiosco esté en uso. Con el respaldo C3
+hacia las 8:40, el candado de 8 h de la reversa deja decidir E2 hasta ~16:40 de ese día.
 Todo lo de esta fase se deja hecho el **viernes 2026-12-04**. **Desde ahora no se cambia código en la rama** (si cambia,
 hay que rearmar el kit: lección 18).
 
