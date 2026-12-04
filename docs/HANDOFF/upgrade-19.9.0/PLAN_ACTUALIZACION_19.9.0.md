@@ -162,10 +162,15 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
       certificados no los renueva Rock: el job «Renew Certificates» del plugin ACME nunca ha tenido éxito (su único
       certificado está mal configurado). Revisar en *Certify The Web* del servidor que `q.vidareal.tv` se renueve.
       **Revisado 2026-12-04 (desde la PC, solo lectura):** los dos son de **Let's Encrypt (gratuito, 90 días; no se
-      paga)**. El de `personas` se renovó solo el 2026-11-29; el de `q` es del 2026-09-29 y **no se renovó** aunque ya
-      debía (tiene la misma vigencia). La ruta de verificación de Let's Encrypt (`/.well-known/acme-challenge/`)
-      responde igual en los dos dominios, así que la causa hay que verla en Certify The Web: si `q.vidareal.tv` está en
-      la lista y con qué error, o si no está. Hacerlo antes o después de la ventana, nunca durante.
+      paga)**. El de `personas` se renovó solo el 2026-11-29; el de `q` es del 2026-09-29.
+      **Revisado en Certify The Web con Fredy (2026-12-04 13:35): no hay problema.** El certificado de `q` (último
+      2026-09-29, vence 2026-12-28) tiene **renovación automática activa**, sin errores, y Certify la tiene programada
+      para el **2026-12-05** (73 % de su vida). Cada certificado sigue su propio calendario; mi suposición de que «ya
+      debía» renovarse era equivocada. Certify maneja 3 certificados, los 3 sanos. **El lunes, en R:** comprobar desde
+      la PC que `q.vidareal.tv` ya vence en marzo de 2027; si no, ver el motivo en Certify (queda tiempo hasta el 28-dic).
+      Aparte: Certify es la «Community Edition» sin licencia; su fabricante pide comprar una clave para uso en
+      organizaciones (los certificados de Let's Encrypt siguen siendo gratis). Decisión de Fredy/TI, no urgente. Hay
+      una versión nueva del programa (7.5.0, instalada 6.0.13): no actualizar antes de la ventana.
 - [x] **A3. Preflight:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_preflight_bd_prod.sql`. Todos los bloques en OK
       (el 12b dice cuántas reglas borrará el hotfix 341: anotarlo). **Hecho 2026-12-04 10:26 — en OK:** SQL Server 2022
       Standard (16.0.4230.2); `Rock18` en compatibilidad 160, SIMPLE, en línea; datos 8,115 MB usados de 20,680, log 67
@@ -317,8 +322,9 @@ hay que rearmar el kit: lección 18).
 - [ ] **B5. El iPad de la prueba P6 apunta otra vez a prod** (la app Rock Check-in quedó apuntando a la PC de
       desarrollo el 2026-12-03): si no, el check-in real del Mostrador falla.
 - [ ] **B6.** El lunes, antes de C1: confirmar que ningún kiosco de check-in esté en uso.
-- [ ] **Aparte (no es parte de la ventana):** certificado de `q.vidareal.tv` (ver A, «Aparte del upgrade»). Es de
-      Let's Encrypt, **gratuito**; no se paga. Revisarlo hoy o después del lunes, **no durante la ventana**.
+- [x] **Aparte (no es parte de la ventana):** certificado de `q.vidareal.tv` (ver A, «Aparte del upgrade»). Es de
+      Let's Encrypt, **gratuito**. **Revisado 2026-12-04:** sin problema, Certify lo renueva solo el 2026-12-05; se
+      comprueba en R el lunes.
 
 ---
 
@@ -330,6 +336,8 @@ PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwr
 - [ ] **R. Revisión final** (justo antes): diagnóstico rápido (sin inventario) y preflight otra vez; el kit íntegro contra
       su manifiesto (`distintos: 0`). **El kit es el código actual:** en la PC, `git diff --name-only <commit del kit>
       HEAD` solo debe listar documentos y herramientas (lección 18); si sale código, rearmar el kit.
+      Certificado de `q.vidareal.tv` renovado por Certify el 2026-12-05 (Claude lo lee desde la PC: debe vencer en
+      marzo de 2027; si no, no detiene la ventana, se ve aparte antes del 28-dic).
       Kit íntegro: el bloque de verificación de **B1** otra vez (`archivos: 3231  distintos: 0`).
       **Herramientas del servidor = las del kit:** se reemplazan en **B2** (el viernes); aquí solo se comprueba otra vez
       con la comparación de B2 o con esta (`<carpeta del kit>` = `kit_19.9.0_2026-12-04_P7`):
