@@ -125,8 +125,9 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
         en ese atributo Memo o el workflow fallará.
       - Correo inválido (4 → 21): **Family Hub** (página 994 «Actualización Mi Familia», bloque propio) guarda la persona
         sin validar el correo; con uno mal escrito la persona ve un error y el familiar no se guarda. Ya pasaba en la
-        18.1; subió con el tráfico de la campaña (124 → 533 visitas/día). Arreglo pendiente en el bloque (validar antes
-        de guardar y avisar en español).
+        18.1; subió con el tráfico de la campaña (124 → 533 visitas/día). **Corregido en la rama el 2026-12-04**
+        (valida antes de guardar y avisa en español; `Rock.Blocks/FamilyHub/CHANGES.md` §9, probado en local): llega
+        a prod con el kit de la 19.9.0 (DLL + bundle de FamilyHub).
       - Lava del 1-dic (11:14–17:05, `/MyAccount` y el probador de Lava; `{{ row.Date | 'MM/dd/yyyy' }}`, consultas a
         `LearningClass`, `CurrentPerson | Campus`) y el NullReference de Enroll (LMS): alguien armando plantillas y
         cursos ese día; no se repitió.
@@ -140,9 +141,18 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
       **vence el 2026-12-28**; el de `personas.vidareal.tv` vence el 2027-02-27 (revisado desde la PC el 2026-12-04). Los
       certificados no los renueva Rock: el job «Renew Certificates» del plugin ACME nunca ha tenido éxito (su único
       certificado está mal configurado). Revisar en *Certify The Web* del servidor que `q.vidareal.tv` se renueve.
-- [ ] **A3. Preflight:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_preflight_bd_prod.sql`. Todos los bloques en OK
-      (el 12b dice cuántas reglas borrará el hotfix 341: anotarlo).
-- [ ] **A4. Llaves REST:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_llaves_rest.sql` (las que la 19.9 dejaría de aceptar).
+- [x] **A3. Preflight:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_preflight_bd_prod.sql`. Todos los bloques en OK
+      (el 12b dice cuántas reglas borrará el hotfix 341: anotarlo). **Hecho 2026-12-04 10:26 — en OK:** SQL Server 2022
+      Standard (16.0.4230.2); `Rock18` en compatibilidad 160, SIMPLE, en línea; datos 8,115 MB usados de 20,680, log 67
+      de 1,032; respaldo automático diario a las 12:39 (~8.1 GB, no COPY_ONLY); migraciones core 774 y de plugins
+      completas; reservas como se espera antes de C8 (sin la tabla de especiales; 880 reservas activas, 0/0/0
+      inconsistencias); bloques de TestCybersource en las páginas 850/851; 186 check-ins ese día, 0 holds. **12b: el
+      hotfix 341 borrará 3 reglas** (comparar en D). **12: puede respaldar y restaurar** (dbcreator + db_owner).
+      **Bloque 4 sin permiso** (`VIEW SERVER PERFORMANCE STATE`, errores SQL 300/297; igual que en la 19.8.1): el
+      espacio en disco del servidor SQL no se ve desde aquí, lo confirma el ensayo A5. Bloque 13: solo el horario 60
+      «Mega Sport Camp» repite lunes a viernes (es un campamento: correcto, no se toca).
+- [x] **A4. Llaves REST:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_llaves_rest.sql` (las que la 19.9 dejaría de aceptar).
+      **Hecho 2026-12-04 10:27 — en OK:** 4 llaves, 0 sin confirmar, 0 bloqueadas, 0 inactivas: la 19.9 no rechaza ninguna.
 - [ ] **A5. Ensayo del respaldo:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_respaldo_bd.sql` con el sitio arriba
       (COPY_ONLY: no afecta los respaldos automáticos). Debe decir «OK: respaldo de esta corrida, con checksum». Da el
       tiempo real y confirma espacio y permisos.

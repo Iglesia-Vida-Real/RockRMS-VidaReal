@@ -1,6 +1,6 @@
 # FamilyHub — Contexto y cambios (VidaReal fork)
 
-> **Última actualización:** 2026-10-15 (revisión de traspaso: backend sin cambios desde 2026-06-06; se documentan los cambios de frontend del 2026-07-24 y 2026-08-12 en §8)
+> **Última actualización:** 2026-12-04 (§9: validación del email antes de guardar, backend y frontend). Antes: 2026-10-15 (revisión de traspaso; cambios de frontend del 2026-07-24 y 2026-08-12 en §8)
 
 ## 1. Qué es FamilyHub
 
@@ -140,3 +140,25 @@ Archivo: `Rock.JavaScript.Obsidian.Blocks/src/FamilyHub/FamilyHub.obs` (template
 - **2026-08-12 (`0c44380057`)** — cambio solo visual: en el selector de parentesco, el rol marital con texto "Casado" se muestra como "Esposo(a)". El `value` (y lo que se guarda) no cambia. Si alguien renombra el valor en Rock, el mapeo deja de aplicar en silencio (compara por texto).
 
 Despliegue: compilar `Rock.JavaScript.Obsidian.Blocks` (`npm run build`) y copiar el bundle de `RockWeb/Obsidian/Blocks/FamilyHub/`. Estado a 2026-10-15: no hay cambios de FamilyHub pendientes de commit.
+
+## 9. Validación del email antes de guardar (2026-12-04, rama 19.9.0)
+
+**Problema** (revisión A2b de la actualización 19.9.0): `SaveMember` asignaba `person.Email` sin validarlo. Con un
+correo mal escrito (espacios, sin dominio, etc.) fallaba la validación de `Person.Email` en `SaveChanges`: la persona
+veía «No se pudo guardar» / un error genérico y el familiar **no se guardaba**. En prod pasaba desde la 18.1 y subió de
+4 a 21 errores por día con el tráfico de la campaña (página 994 «Actualización Mi Familia»).
+
+**Cambio:**
+
+- `FamilyHub.cs`: `GetEmailError()` revisa el correo (ya limpio de espacios a los lados) **antes de abrir el
+  `RockContext`**, con la misma regla de `Person.Email`: máximo 75 caracteres y
+  `Rock.Communication.EmailAddressFieldValidator.IsValid` (la misma expresión del modelo; también la usa
+  `Eventos/EventReport.cs`). Vacío sigue siendo válido en el servidor (igual que el modelo). Si no pasa, responde
+  `ActionBadRequest` con un aviso en español y no toca nada.
+- `FamilyHub.obs`: revisión básica junto al campo Email (sin espacios, una `@` y punto en el dominio) con el aviso
+  «El email no es válido…», que lleva la vista al campo igual que los demás requeridos. Si el servidor rechaza (regla
+  completa), la vista se mueve al aviso rojo de arriba del formulario. Los textos de error dinámicos van en
+  `<span class="notranslate">` (trampa 4 del traductor).
+
+**Despliegue:** DLL `Rock.Blocks.dll` **y** bundle `RockWeb/Obsidian/Blocks/FamilyHub/FamilyHub.obs.js` juntos (trampa 8);
+van en el kit de la 19.9.0.

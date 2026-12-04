@@ -41,7 +41,7 @@ Los bloques Obsidian reemplazan a los WebForms tradicionales (`.ascx`). Rock 18.
 | `Dar/` (2 bloques + `EmailTemplates/confirmacion-donacion.html`) | Nuevo | `Dar/CHANGES.md`, `Dar/CybersourceDonationEntry.md` | Último cambio 2026-09-03 (plantilla de correo). Commiteado |
 | `Event/RegistrationEntry.cs` | Modificación upstream | `Event/CHANGES.md` (§7: NIT/FEL) | Último cambio 2026-06-22. Commiteado |
 | `Eventos/` (EventAdmin, EventCalendar, EventCheckout, EventReport, MyTickets, QuestionCatalog, TicketScanner) | Nuevo | `Rock/Model/Eventos/ARCHITECTURE.md`, `docs/eventos-custom/` | Commiteado en `81d2622dbc` (2026-10-06). En producción, incluido el ajuste a las capturas del diseñador (confirmado 2026-10-15) |
-| `FamilyHub/FamilyHub.cs` | Nuevo | `FamilyHub/CHANGES.md` | Sin cambios de backend desde 2026-06-06 |
+| `FamilyHub/FamilyHub.cs` | Nuevo | `FamilyHub/CHANGES.md` | 2026-12-04 (rama 19.9.0): valida el email antes de guardar (§9 de su CHANGES) |
 | `LayoutCustom/` (Header, Footer) | Nuevo | `LayoutCustom/CHANGES.md` | Sin cambios desde 2026-06-06 |
 | `QREVENT/` (SundayServiceRegistration, ReservationScanner, SundayServiceCapacityAdmin, QRScanner, CelebremosQrCheckIn, `RealTime/SundayServiceTopic.cs`) | Nuevo | `QREVENT/CHANGES.md` | En producción (confirmado 2026-10-15); detalle en ese documento |
 | `Qr/` (QrCodeDetail, QrCodeList, QrDashboard, QrMetrics) | Nuevo — QR Generator | `Rock/Model/Qr/ARCHITECTURE.md`, `docs/qr-custom/` | Commiteado en `81d2622dbc`; en producción (confirmado 2026-10-15). **En prod, commiteado en `36fa46789a` (2026-10-15):** `Qr/QrMetrics.cs` (tabla de códigos + filtro por QR en «Uso»), ver `docs/qr-custom/` |

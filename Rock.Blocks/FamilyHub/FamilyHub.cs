@@ -368,6 +368,15 @@ namespace Rock.Blocks.FamilyHub
                 return ActionBadRequest("Nombres y apellidos son requeridos.");
             }
 
+            // [VidaReal 2026-12-04] Validar el correo con la misma regla de Person.Email antes de guardar. Sin esto,
+            // un correo mal escrito hacía fallar SaveChanges: la persona veía un error genérico y el familiar no se
+            // guardaba (revisión A2b de la 19.9.0: 4 → 21 por día en prod con la campaña).
+            var emailError = GetEmailError(Clean(bag.email));
+            if (emailError != null)
+            {
+                return ActionBadRequest(emailError);
+            }
+
             using (var rockContext = new RockContext())
             {
                 var familyGroupId = GetPrimaryFamilyGroupId(rockContext, currentPerson.Id);
@@ -674,6 +683,32 @@ namespace Rock.Blocks.FamilyHub
         private static string Clean(string s)
         {
             return (s ?? string.Empty).Trim();
+        }
+
+        /// <summary>
+        /// Devuelve el mensaje para la persona si el correo no pasaría la validación de <c>Person.Email</c>
+        /// (largo máximo 75 y la expresión regular de Rock, que es la misma de <see cref="Rock.Communication.EmailAddressFieldValidator"/>).
+        /// Vacío es válido, igual que en el modelo. <c>null</c> = correo aceptable.
+        /// </summary>
+        private static string GetEmailError(string email)
+        {
+            if (email.IsNullOrWhiteSpace())
+            {
+                return null;
+            }
+
+            if (email.Length > 75)
+            {
+                return "El email es demasiado largo (máximo 75 caracteres). Revísalo e intenta de nuevo.";
+            }
+
+            // Mismo validador que usa EventReport (y la misma expresión que Person.Email, según Rock).
+            if (!Rock.Communication.EmailAddressFieldValidator.IsValid(email))
+            {
+                return "El email no es válido. Revísalo (debe ser como nombre@dominio.com) e intenta de nuevo.";
+            }
+
+            return null;
         }
 
         private static DateTime? ParseDate(string yyyyMmDd)

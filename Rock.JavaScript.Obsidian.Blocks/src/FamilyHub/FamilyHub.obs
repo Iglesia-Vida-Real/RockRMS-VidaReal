@@ -93,7 +93,7 @@
 
                                     <div class="fhmodalBody" ref="modalBodyRef" @click="phoneMenuOpen = false">
                                         <div v-if="editError" class="fhalert">
-                                            <NotificationBox alertType="danger">{{ editError }}</NotificationBox>
+                                            <NotificationBox alertType="danger"><span class="notranslate">{{ editError }}</span></NotificationBox>
                                         </div>
 
                                         <div class="fhformGrid">
@@ -175,7 +175,7 @@
 
                                                     <div class="fhSectionBody">
                                                         <TextBox v-model="editModel.email" label="Email" />
-                                                        <div v-if="fieldErrors.email" class="fhFieldError">{{ fieldErrors.email }}</div>
+                                                        <div v-if="fieldErrors.email" class="fhFieldError"><span class="notranslate">{{ fieldErrors.email }}</span></div>
 
                                                         <div class="fhField">
                                                             <div class="fhLabel">Teléfono</div>
@@ -563,7 +563,10 @@ const fieldErrors = computed<Record<string, string>>(() => {
     if (!(editModel.value.firstName || "").trim()) e.firstName = "El nombre es requerido.";
     if (!(editModel.value.lastName || "").trim()) e.lastName = "El apellido es requerido.";
     if (editModel.value.gender == null) e.gender = "El sexo es requerido.";
-    if (!(editModel.value.email || "").trim()) e.email = "El email es requerido.";
+    const email = (editModel.value.email || "").trim();
+    if (!email) e.email = "El email es requerido.";
+    // Revisión básica (la completa la hace el servidor con la regla de Rock): sin espacios, una @ y un punto en el dominio.
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "El email no es válido. Debe ser como nombre@dominio.com";
     if (!(editModel.value.phoneNumber || "").trim()) e.phone = "El teléfono es requerido.";
     if (!isEditingMe.value && !(editModel.value.relationshipValue || "").trim()) e.relationship = "El parentesco es requerido.";
     return e;
@@ -718,6 +721,9 @@ async function save(): Promise<void> {
 
         if (!res.isSuccess || !res.data) {
             editError.value = res.errorMessage || "No se pudo guardar.";
+            // El aviso está arriba del formulario y el botón Guardar abajo: llevar la vista al aviso.
+            await nextTick();
+            modalBodyRef.value?.querySelector<HTMLElement>(".fhalert")?.scrollIntoView({ behavior: "smooth", block: "center" });
             return;
         }
 
