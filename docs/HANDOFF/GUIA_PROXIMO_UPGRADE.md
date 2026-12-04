@@ -245,6 +245,11 @@ Cada punto: qué falló → cómo se resolvió. Resultados de las pruebas en `up
 50. **Probar en red local con un iPad:** el sitio de IIS Express debe escuchar en `*:6229` (con reserva de URL y regla de
     firewall) y la IP de la PC debe estar en los dominios del sitio de Rock (`SiteDomain`); si la IP cambió (DHCP), Rock
     responde 404 hasta agregarla y reiniciar el sitio. iOS solo da cámara (escáner QR) con `https`.
+51. **La reversa total debe negarse a restaurar un respaldo viejo** (2026-12-04): el ensayo del respaldo (fase A) y el
+    respaldo de la ventana escriben el mismo `.bak`, y que msdb lo registre no dice de cuándo es. Si el de la ventana no
+    corrió, la reversa restauraba el del ensayo y se perdían días de datos. El script de reversa revisa la antigüedad
+    del más reciente (`@MaxHoras`). Copiar ese candado al script de reversa de la próxima versión (el de la 19.8.1 ya no
+    se usa y se dejó como estaba).
 ---
 
 ## 5. Checklist corta para el próximo upgrade

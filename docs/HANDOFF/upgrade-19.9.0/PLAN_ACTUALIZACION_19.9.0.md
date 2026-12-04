@@ -181,7 +181,10 @@ reservas nuevas → **E1**.
 - [ ] **E2 — Todo a la 19.8.1** (decidirlo **temprano**: lo guardado desde C10 se pierde):
   1. `app_offline.htm` y detener sitio y pool.
   2. BD: `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_reversa_restaurar_bd.sql -BaseMaster` → «OK … restaurada», con el
-     mismo «Estado respaldado» de C3 (núcleo 774, «Rock» 296, reservas especiales «no»).
+     mismo «Estado respaldado» de C3 (núcleo 774, «Rock» 296, reservas especiales «no»). **Se niega** si el respaldo
+     más reciente de ese archivo tiene más de 8 h (sería el del ensayo A5, no el de C3: el mensaje dice su fecha). Si
+     de verdad hay que restaurar uno más viejo, Fredy sube `@MaxHoras` en el script sabiendo que se pierde lo guardado
+     desde esa fecha.
   3. Archivos: renombrar `C:\inetpub\wwwroot` a `wwwroot_19.9_fallido` y copiar el respaldo C4 a la ruta original.
   4. Arrancar y comprobar check-in y Dar.
   5. Anotar qué falló; no reintentar el mismo día.

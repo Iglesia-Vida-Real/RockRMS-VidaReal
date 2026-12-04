@@ -66,30 +66,43 @@ $con.add_InfoMessage({
         else { Out-Linea $er.Message }
     }
 })
-$con.Open()
+# El resultado se guarda SIEMPRE, también si se corta la conexión o falla algo a mitad (2026-12-04): en un respaldo o una
+# restauración, lo que alcanzó a salir es lo que dice hasta dónde llegó.
+$fallo = $null
 try {
-    $texto = [IO.File]::ReadAllText($sqlPath)
-    $lotes = [regex]::Split($texto, '(?im)^\s*GO\s*$') | Where-Object { $_.Trim() }
-    foreach ($lote in $lotes) {
-        $cmd = $con.CreateCommand(); $cmd.CommandText = $lote; $cmd.CommandTimeout = 0
-        $rd = $cmd.ExecuteReader()
-        try {
-            do {
-                if ($rd.FieldCount -gt 0) {
-                    $cols = @(0..($rd.FieldCount - 1) | ForEach-Object { $rd.GetName($_) })
-                    Out-Linea ($cols -join '|')
-                    while ($rd.Read()) {
-                        $vals = @(0..($rd.FieldCount - 1) | ForEach-Object { if ($rd.IsDBNull($_)) { 'NULL' } else { [string]$rd.GetValue($_) } })
-                        $linea = $vals -join '|'
-                        Out-Linea $linea $(if ($linea -match 'REVISAR') { 'Yellow' } elseif ($linea -match '\bOK\b') { 'Green' } else { $null })
+    $con.Open()
+    try {
+        $texto = [IO.File]::ReadAllText($sqlPath)
+        $lotes = [regex]::Split($texto, '(?im)^\s*GO\s*$') | Where-Object { $_.Trim() }
+        foreach ($lote in $lotes) {
+            $cmd = $con.CreateCommand(); $cmd.CommandText = $lote; $cmd.CommandTimeout = 0
+            $rd = $cmd.ExecuteReader()
+            try {
+                do {
+                    if ($rd.FieldCount -gt 0) {
+                        $cols = @(0..($rd.FieldCount - 1) | ForEach-Object { $rd.GetName($_) })
+                        Out-Linea ($cols -join '|')
+                        while ($rd.Read()) {
+                            $vals = @(0..($rd.FieldCount - 1) | ForEach-Object { if ($rd.IsDBNull($_)) { 'NULL' } else { [string]$rd.GetValue($_) } })
+                            $linea = $vals -join '|'
+                            Out-Linea $linea $(if ($linea -match 'REVISAR') { 'Yellow' } elseif ($linea -match '\bOK\b') { 'Green' } else { $null })
+                        }
                     }
-                }
-            } while ($rd.NextResult())
-        } finally { $rd.Close() }
-    }
-} finally { $con.Close() }
-
-[IO.File]::WriteAllText($Salida, $sb.ToString(), (New-Object System.Text.UTF8Encoding($true)))
+                } while ($rd.NextResult())
+            } finally { $rd.Close() }
+        }
+    } finally { $con.Close() }
+} catch {
+    $fallo = $_
+    Out-Linea ("INTERRUMPIDO: {0}" -f $_.Exception.Message) 'Red'
+} finally {
+    [IO.File]::WriteAllText($Salida, $sb.ToString(), (New-Object System.Text.UTF8Encoding($true)))
+}
+if ($fallo) {
+    Write-Host ''
+    Write-Host "SE INTERRUMPIÓ. Lo que alcanzó a salir quedó en: $Salida" -ForegroundColor Red
+    exit 1
+}
 $revisar = ([regex]::Matches($sb.ToString(), 'REVISAR')).Count
 $errores = ([regex]::Matches($sb.ToString(), 'ERROR SQL')).Count
 Write-Host ''

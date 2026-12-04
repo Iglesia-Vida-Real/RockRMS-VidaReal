@@ -46,10 +46,10 @@
 > **2026-12-03 (noche) — dónde quedamos.** Commits **locales sin subir** (push solo con OK de Fredy): `be4aefeeb5`
 > (la 19.10 no ha salido: se sigue con la 19.9.0), `40910c44f1` (escáneres: mensaje claro sin https) y `6e4e4958fa`
 > (**plan 19.9.0 APROBADO por Fredy el 2026-12-03**), más este. Para retomar:
-> 1. Fredy decide si se agrega a `Dev Tools/Upgrade/19.9.0_reversa_restaurar_bd.sql` un candado contra respaldos viejos:
->    A5 (ensayo) y C3 (ventana) escriben el mismo `Rock18_antes_19.9.0.bak` y la reversa solo exige que esté en msdb,
->    no su antigüedad. Si C3 no se completara, E2 podría restaurar el del ensayo (días de datos perdidos). Hoy lo evita
->    solo la regla «sin el OK de C3 no se sigue». Si se agrega: probarlo en local antes de la fase A.
+> 1. ~~Candado contra respaldos viejos en la reversa~~ **Hecho el 2026-12-04** (Fredy: «Sí, hazlos»):
+>    `19.9.0_reversa_restaurar_bd.sql` se niega si el respaldo más reciente tiene más de 8 h; además su encabezado ya
+>    nombra bien los pasos (E1 parcial, E2.2 total) e `Invoke-SqlDesdeWeb.ps1` guarda el resultado aunque se corte la
+>    conexión. Probado en local (T1–T6 en `upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`).
 > 2. Fase A en prod (Fredy ejecuta, Claude revisa): pasos A1–A5 del plan §4. Las 7 herramientas quedaron copiadas en
 >    `Desktop\fase_A_19.9.0\herramientas` de la PC de desarrollo; los resultados van al paquete de handoff privado
 >    (`05_RESULTADOS_UPGRADE_19.9.0`), nunca al repo. Luego A6 (ir / no ir), kit y ventana antes del 2026-12-18.
