@@ -76,7 +76,7 @@ Todo queda en el respaldo completo del paso C3.
 | P3b | Trabajo nocturno de cupos en el sitio local (`Rock19Test`): desplegar el DLL, crear el trabajo inactivo, «Ejecutar ahora» y revisar el resultado y los cupos creados (mismos pasos que F3b) | ✅ 2026-12-03 (Claude): ver `PRUEBAS_LOCALES_19.9.0.md` |
 | P4 | Humo HTTP `19.9.0_humo.ps1` y de BD `19.9.0_humo_bd.sql` | 14/14 y 12 OK |
 | P5 | Ensayos de emergencia: respaldo, restauración, reversa parcial | Hecho 2026-12-03 |
-| P6 | **Pruebas manuales de Fredy con iPad e impresora real** contra el sitio local por la red (`http://<IP de la PC>:6229/checkin`; GUIA_PROXIMO_UPGRADE lección 50) | En curso |
+| P6 | **Pruebas manuales de Fredy con iPad e impresora real** contra el sitio local por la red (`http://<IP de la PC>:6229/checkin`; GUIA_PROXIMO_UPGRADE lección 50) | ✅ 2026-12-04 (Fredy: «funcionó bien»), con el código final del día en el sitio local (incluye Check-in Manager y Family Hub) |
 | P7 | Revisión de código independiente (segundo agente) | Hecha 2026-12-02; repetir sobre el diff final |
 
 ---
@@ -163,9 +163,9 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
       reservas especiales. El archivo `Rock18_antes_19.9.0.bak` queda en el servidor SQL; C3 lo reemplaza en la ventana
       (la reversa se niega con uno de más de 8 h, así que este ensayo nunca se usará por error).
 - [x] **A6. Claude revisa A1–A5 y da el ir / no ir** por escrito. **2026-12-04 — prod: IR.** Criterios 1–4 en verde
-      (A1–A5); 6–7 se deciden al fijar la fecha; 9 decidido. **Falta antes de armar el kit:** P6 (pruebas de Fredy con iPad
-      e impresora), repetir la precompilación de `RockWeb` (criterio 8: cambió código el 2026-12-04, Check-in Manager y
-      Family Hub), y luego §5 (kit, P3/P4 contra el build del kit, P7 sobre el diff final). Si pasan más de ~7 días
+      (A1–A5); 6–7 se deciden al fijar la fecha; 9 decidido. **Falta antes de armar el kit:** ~~P6 (pruebas de Fredy con iPad
+      e impresora)~~ (hecho 2026-12-04), ~~repetir la precompilación de `RockWeb`~~ (hecho 2026-12-04 después de los cambios de Check-in
+      Manager y Family Hub: 0 errores, 45 advertencias, 521 páginas/controles), y luego §5 (kit, P3/P4 contra el build del kit, P7 sobre el diff final). Si pasan más de ~7 días
       hasta la ventana o alguien despliega algo en prod, repetir A1 y A3 (la revisión R de la ventana los repite de todos modos).
 
 ### Criterios de ir / no ir (todos)
