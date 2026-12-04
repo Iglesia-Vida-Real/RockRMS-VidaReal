@@ -116,12 +116,26 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
       (sin holds colgados, contadores cuadran), pagos y comunicaciones en su ritmo normal. Dos REVISAR: la página 642
       (Room Manager = el error de Check-in Manager de A1, ya corregido en la rama) y 21 tipos de error nuevos, casi todos
       de un solo día y sin página → **A2b**.
-- [ ] **A2b. De dónde vienen los errores nuevos de A2:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_revision_detalle.sql`
-      (solo lectura; copiar el archivo nuevo a `C:\upgrade-19.9.0\herramientas\`). Lo que hay que confirmar: el aviso del
-      atributo `ExcelTableHtml` (lunes 30-nov 08:00; workflows semanales «Reporte Quiero Servir» o «La Bienvenida…
-      Ilumina») — con `EnableServerModelValidation` en false Rock solo lo **registra** y guarda igual (D3 debe mostrar las
-      corridas terminadas); los correos inválidos al guardar personas (4 → 21, 28 al 30-nov); la Lava mal escrita del
-      1-dic y los bloqueos del domingo 29-nov.
+- [x] **A2b. De dónde vienen los errores nuevos de A2:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_revision_detalle.sql`
+      (solo lectura; copiar el archivo nuevo a `C:\upgrade-19.9.0\herramientas\`). **Hecho 2026-12-04 10:15 — ninguno
+      lo causó la actualización ni rompe algo:**
+      - `ExcelTableHtml`: workflow «La Bienvenida correos de Seguimiento Ilumina» (lunes 08:00). Con
+        `EnableServerModelValidation` = false Rock solo **registra** «may not contain HTML tags» y guarda: la corrida del
+        30-nov **terminó** (igual que las 2 anteriores). Si algún día se activa esa validación, antes marcar *Allow HTML*
+        en ese atributo Memo o el workflow fallará.
+      - Correo inválido (4 → 21): **Family Hub** (página 994 «Actualización Mi Familia», bloque propio) guarda la persona
+        sin validar el correo; con uno mal escrito la persona ve un error y el familiar no se guarda. Ya pasaba en la
+        18.1; subió con el tráfico de la campaña (124 → 533 visitas/día). Arreglo pendiente en el bloque (validar antes
+        de guardar y avisar en español).
+      - Lava del 1-dic (11:14–17:05, `/MyAccount` y el probador de Lava; `{{ row.Date | 'MM/dd/yyyy' }}`, consultas a
+        `LearningClass`, `CurrentPerson | Campus`) y el NullReference de Enroll (LMS): alguien armando plantillas y
+        cursos ese día; no se repitió.
+      - Bloqueos del domingo 29-nov: job «Populate Interaction Session Data» en la hora pico (vuelve a correr solo) y 1
+        de concurrencia.
+      - Ya estaban antes: «Nullable object» en `FinancialPaymentDetail.PostSave` (core; `transaction.BatchId.Value` con
+        transacciones sin lote: el pago se guarda y solo falta la línea del historial del lote, ~1 por transacción),
+        `DeletePendingTransaction` de Dar (8 → 6), aviso de Apple Wallet «What changed?» (1 → 4, la noche de la
+        ventana), enlaces `GetImage.ashx%3F…` y robots.
 - [ ] **Aparte del upgrade (Fredy, en el servidor):** el certificado https de `q.vidareal.tv` (dominio corto de los QR)
       **vence el 2026-12-28**; el de `personas.vidareal.tv` vence el 2027-02-27 (revisado desde la PC el 2026-12-04). Los
       certificados no los renueva Rock: el job «Renew Certificates» del plugin ACME nunca ha tenido éxito (su único
