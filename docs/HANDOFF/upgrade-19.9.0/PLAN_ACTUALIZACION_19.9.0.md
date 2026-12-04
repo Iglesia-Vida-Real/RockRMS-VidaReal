@@ -96,7 +96,8 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
       sin datos personales (30 días, 171): ninguno de código propio. Nuevo desde la 19.8.1: 25 de
       `CheckInContextSetter` (Check-in Manager) — fallo de Rock cuando la dirección trae `CampusId`/`LocationId`/
       `ScheduleId`: redirige y la página carga bien (reproducido en local), pero deja el error; sigue igual en 19.9.0,
-      19.10 y 20.1 (Rock lo corrigió solo en develop, `options.Campuses?.Count`). El resto: escaneos de bots (`.env`,
+      19.10 y 20.1 (Rock lo corrigió solo en develop, `options.Campuses?.Count`; **la misma línea quedó en la rama
+      19.9.0 el 2026-12-04**, probada en local: ver `Rock.Blocks/CHANGES.md`). El resto: escaneos de bots (`.env`,
       `trace.axd`, `index.php`), enlaces rotos de `GetImage.ashx` y Lava sin procesar en un enlace (ya estaban antes),
       2 de `RockPage.OnSaveStateComplete` (core, raros; mirarlos en A2), 1 de LMS (core) y 1 de `EditFamily` del kiosco
       (viene de la 18.1, sin arreglo en Rock: la familia sí se guarda, el kiosco muestra error al seguir al check-in).
@@ -107,9 +108,24 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
       levanta nada), los handlers responden lo esperado sin parámetros, MinistryPass (lista y detalle) y Apollos cargan,
       0 excepciones nuevas. Local restaurado. **Si A1 muestra que algo de `App_Code`, `Plugins` o el Rock Shop cambió
       en prod después del 24-nov**, correr `Get-MuestrasProd.ps1` y repetirlo antes de la ventana.
-- [ ] **A2. Cómo se ha portado prod desde la 19.8.1:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_revision_prod.sql`
+- [x] **A2. Cómo se ha portado prod desde la 19.8.1:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_revision_prod.sql`
       (errores, jobs, check-ins, reservas, pagos y comunicaciones antes y después del 27-nov). Es la **línea base** para
-      comparar después de la 19.9.0.
+      comparar después de la 19.9.0. **Hecho 2026-12-04 09:58** (20 s, 0 errores SQL, línea base `MaxExc` 1791608): versión
+      y migraciones OK (19.8.1, core 774, plugins iguales); jobs OK (95 a tiempo; 3 ya fallaban antes: Calculate Metrics,
+      Update Persisted DataViews y Renew Certificates, más «Tag Padre de Familia» sin su data view); check-in, reservas
+      (sin holds colgados, contadores cuadran), pagos y comunicaciones en su ritmo normal. Dos REVISAR: la página 642
+      (Room Manager = el error de Check-in Manager de A1, ya corregido en la rama) y 21 tipos de error nuevos, casi todos
+      de un solo día y sin página → **A2b**.
+- [ ] **A2b. De dónde vienen los errores nuevos de A2:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_revision_detalle.sql`
+      (solo lectura; copiar el archivo nuevo a `C:\upgrade-19.9.0\herramientas\`). Lo que hay que confirmar: el aviso del
+      atributo `ExcelTableHtml` (lunes 30-nov 08:00; workflows semanales «Reporte Quiero Servir» o «La Bienvenida…
+      Ilumina») — con `EnableServerModelValidation` en false Rock solo lo **registra** y guarda igual (D3 debe mostrar las
+      corridas terminadas); los correos inválidos al guardar personas (4 → 21, 28 al 30-nov); la Lava mal escrita del
+      1-dic y los bloqueos del domingo 29-nov.
+- [ ] **Aparte del upgrade (Fredy, en el servidor):** el certificado https de `q.vidareal.tv` (dominio corto de los QR)
+      **vence el 2026-12-28**; el de `personas.vidareal.tv` vence el 2027-02-27 (revisado desde la PC el 2026-12-04). Los
+      certificados no los renueva Rock: el job «Renew Certificates» del plugin ACME nunca ha tenido éxito (su único
+      certificado está mal configurado). Revisar en *Certify The Web* del servidor que `q.vidareal.tv` se renueve.
 - [ ] **A3. Preflight:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_preflight_bd_prod.sql`. Todos los bloques en OK
       (el 12b dice cuántas reglas borrará el hotfix 341: anotarlo).
 - [ ] **A4. Llaves REST:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_llaves_rest.sql` (las que la 19.9 dejaría de aceptar).

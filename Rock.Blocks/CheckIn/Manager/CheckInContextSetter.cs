@@ -153,7 +153,10 @@ namespace Rock.Blocks.CheckIn.Manager
             sb.Append( @"
 <div class=""context-setters-container"">" );
 
-            if ( options.Campuses.Count > 1 )
+            // [VidaReal] Igual que Rock develop (v21): cuando la dirección trae CampusId/LocationId/ScheduleId, el
+            // bloque redirige y GetConfigurationOptionsBag sale antes de llenar Campuses (queda null). Sin el «?.» se
+            // registraba un NullReferenceException en cada redirección (la página cargaba bien). 2026-12-04.
+            if ( options.Campuses?.Count > 1 )
             {
                 sb.Append( $@"
     <ul class=""nav navbar-nav contextsetter contextsetter-campus"">

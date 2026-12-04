@@ -27,6 +27,7 @@ Los bloques Obsidian reemplazan a los WebForms tradicionales (`.ascx`). Rock 18.
 
 | Archivo | Tipo de cambio | Descripción |
 |---|---|---|
+| `CheckIn/Manager/CheckInContextSetter.cs` | Modificacion upstream (2026-12-04, rama 19.9.0) | `options.Campuses?.Count > 1` en `GetInitialHtmlContent`, igual que Rock develop (v21; no está en 19.9, 19.10 ni 20.1). Cuando la dirección de Check-in Manager trae `CampusId`/`LocationId`/`ScheduleId` el bloque redirige y `Campuses` queda null: cada redirección dejaba un `NullReferenceException` (25 en prod del 29-nov al 4-dic, revisión A1/A2) aunque la página cargaba bien. Probado en local: la redirección ya no deja error y el selector y la lista de sala funcionan. Al actualizar a una versión de Rock que lo traiga, quitar el comentario `[VidaReal]` |
 | `Security/Login.cs` | Modificacion upstream | Se agrega `Category = p.PhotoUrl` al mapeo de personas en seleccion passwordless |
 | `Security/VRSimpleRegistration.cs` | Nuevo — personalización VidaReal | Bloque de registro simplificado post-validacion passwordless (ver detalle abajo) |
 | `Dar/CybersourceDonationEntry.cs`, `Dar/DonationDashboard.cs` | Nuevo — personalización VidaReal | Módulo DAR (donaciones con Cybersource, anti-fraude, multimoneda, NIT/SAT). Detalle en `Dar/CHANGES.md` |
