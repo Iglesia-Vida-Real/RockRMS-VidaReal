@@ -72,7 +72,7 @@ Todo queda en el respaldo completo del paso C3.
 |---|---|---|
 | P1 | Pruebas locales de la 19.9.0 (boletería, inscripción, check-in iPad + etiquetas, Check-in Manager, reservas, páginas propias, llaves REST, Wallet) | Hecho 2026-12-02 (`PRUEBAS_LOCALES_19.9.0.md`) |
 | P2 | Reservas especiales: integración SQL `Dev Tools/Sql/Tests/QREVENT_ReservasEspeciales_Pruebas.sql` | **43/43** |
-| P3 | Unitarias `Rock.Tests.VidaReal` (MSTest, fuera de `Rock.sln`) | **153/153** el 2026-12-03 contra el `Rock.Blocks.dll` de `RockWeb\Bin` (incluye el job de cupos); repetir contra el build del kit |
+| P3 | Unitarias `Rock.Tests.VidaReal` (MSTest, fuera de `Rock.sln`) | **153/153** el 2026-12-03 contra el `Rock.Blocks.dll` de `RockWeb\Bin` (incluye el job de cupos); **153/153 otra vez el 2026-12-04 contra el build del kit** |
 | P3b | Trabajo nocturno de cupos en el sitio local (`Rock19Test`): desplegar el DLL, crear el trabajo inactivo, «Ejecutar ahora» y revisar el resultado y los cupos creados (mismos pasos que F3b) | ✅ 2026-12-03 (Claude): ver `PRUEBAS_LOCALES_19.9.0.md` |
 | P4 | Humo HTTP `19.9.0_humo.ps1` y de BD `19.9.0_humo_bd.sql` | 14/14 y 12 OK |
 | P5 | Ensayos de emergencia: respaldo, restauración, reversa parcial | Hecho 2026-12-03 |
@@ -165,7 +165,7 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
 - [x] **A6. Claude revisa A1–A5 y da el ir / no ir** por escrito. **2026-12-04 — prod: IR.** Criterios 1–4 en verde
       (A1–A5); 6–7 se deciden al fijar la fecha; 9 decidido. **Falta antes de armar el kit:** ~~P6 (pruebas de Fredy con iPad
       e impresora)~~ (hecho 2026-12-04), ~~repetir la precompilación de `RockWeb`~~ (hecho 2026-12-04 después de los cambios de Check-in
-      Manager y Family Hub: 0 errores, 45 advertencias, 521 páginas/controles), y luego §5 (kit, P3/P4 contra el build del kit, P7 sobre el diff final). Si pasan más de ~7 días
+      Manager y Family Hub: 0 errores, 45 advertencias, 521 páginas/controles), ~~§5 kit, P3/P4~~ (hecho 2026-12-04), P7 sobre el diff final. Si pasan más de ~7 días
       hasta la ventana o alguien despliega algo en prod, repetir A1 y A3 (la revisión R de la ventana los repite de todos modos).
 
 ### Criterios de ir / no ir (todos)
@@ -207,6 +207,23 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
    (fuera del repo; deja `MANIFIESTO_SHA256.csv`, `LEEME.txt` y `herramientas\` con todo lo de este plan).
 3. Claude revisa la lista del kit: solo DLLs del fork y de plugins, bundles y archivos versionados cambiados; **sin**
    `web.config`, connection strings, `Content`, `Cache` ni DLLs del Rock Shop.
+
+**Hecho 2026-12-04 11:27 — `kit_19.9.0_2026-12-04`** (en `Documents\GitHub\`, junto al de la 19.8.1), commit del kit
+**`c5b563dc05`** (el código es el de `5186d80c62`; el último commit solo tocó el script del kit). 3,231 archivos, 530 MB,
+`herramientas\` con 26 archivos.
+- Paso 0: no hay 19.10 estable (la línea 19 termina en 19.9.0; existen 20.x/21.x alpha y pre). Se sigue con la 19.9.0.
+- Paso 1: core y 8 plugins con 0 errores (11:14–11:17); Obsidian, Obsidian.Blocks y Obsidian.Reporting con 0 errores de
+  TypeScript. `build-all.ps1 -FullObsidian` se cortó en el paso 3 solo porque lo lancé con `*>&1` (un aviso de npm en
+  stderr + `ErrorActionPreference = Stop` en PowerShell 5.1): los 3 `npm run build` se corrieron luego desde bash.
+  `obsidian-core.js` y `obsidian-vendor.js` conservan fecha del 19-nov porque webpack no reescribe un archivo idéntico:
+  mismo SHA256 en `dist`, `RockWeb` y el kit 19.8.1 (su fuente no cambió). **P3 153/153** con este `Rock.Blocks.dll`;
+  **P4** HTTP 14/14 y BD 12 OK (el único REVISAR es el aviso de la prueba P3b del 3-dic en local).
+- Paso 3, comparado contra el manifiesto del kit 19.8.1 (= prod, por A1): **3,029 iguales, 187 cambian, 15 nuevos en el
+  kit**. Cambian: 71 de `Bin` (DLLs y pdb del fork y de los 8 plugins, más `DotLiquid` de upstream; ninguna del Rock
+  Shop), 52 bundles de `Obsidian`, 59 de `Blocks`, 4 de `App_Code`, `Webhooks\TwilioSms.ashx`. Los 15 «nuevos» ya están
+  en el servidor (en git son todos `M`: no cambiaron de la 18.1 a la 19.8.1 y por eso no iban en ese kit). `App_Code`
+  compila (precompilación del 4-dic). Los 340 del kit 19.8.1 que no vienen aquí no cambiaron entre prod y la 19.9.0. No
+  se borra nada (0 `D` en git); `web.config` idéntico a prod.
 
 ---
 
