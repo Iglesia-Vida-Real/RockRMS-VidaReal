@@ -309,8 +309,8 @@ hay que rearmar el kit: lección 18).
 - [x] **B3. Paso A7** (horario 60 fuera de los bloques de reservas). **Hecho 2026-12-04 13:20–13:23 por Fredy**, desde
       la configuración de cada bloque: valores de antes confirmados con captura (iguales a la copia local); bloque 2032 →
       `1,3,4,28,30,34` (la plantilla de «Configuración Domingos» ya muestra solo los 6 horarios de siempre, sin «Mega
-      Sport Camp»; no se pulsó «Aplicar plantilla») y bloque 1606 → `1,3,4,28,30,34,35` (guardado; falta
-      que Fredy confirme el valor reabriendo la configuración y que el escáner siga con «Próximo: Sábado 19:00 h»).
+      Sport Camp»; no se pulsó «Aplicar plantilla») y bloque 1606 → `1,3,4,28,30,34,35` (confirmado
+      por Fredy reabriendo la configuración; el escáner sigue con «Próximo: Sábado 19:00 h»).
 - [ ] **B4.** Avisar al equipo que `personas.vidareal.tv` estará **fuera de línea ~3 h** el lunes a la hora elegida
       (ventana, verificación y una reversa si hiciera falta): no funcionarán check-in, Dar, boletos ni inscripciones.
       El ministerio de check-in con su respaldo en papel si hubiera actividad.
