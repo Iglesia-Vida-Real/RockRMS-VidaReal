@@ -194,7 +194,7 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
       e impresora)~~ (hecho 2026-12-04), ~~repetir la precompilación de `RockWeb`~~ (hecho 2026-12-04 después de los cambios de Check-in
       Manager y Family Hub: 0 errores, 45 advertencias, 521 páginas/controles), ~~§5 kit, P3/P4~~ (hecho 2026-12-04), ~~P7 sobre el diff final~~ (hecho 2026-12-04; kit rearmado). Si pasan más de ~7 días
       hasta la ventana o alguien despliega algo en prod, repetir A1 y A3 (la revisión R de la ventana los repite de todos modos).
-- [ ] **A7. Sacar el horario 60 «Mega Sport Camp» de las reservas** (decidido con Fredy el 2026-12-04; se puede hacer
+- [x] **A7. Sacar el horario 60 «Mega Sport Camp» de las reservas** (**hecho 2026-12-04 13:23**, ver B3) (decidido con Fredy el 2026-12-04; se puede hacer
       **ya, en la 19.8.1**, no depende de la ventana). Ese horario es para el **check-in de VidAventura sin reserva**
       (lo usan 33 ubicaciones de check-in), no un servicio de domingo ni un especial; estaba en la lista de horarios de
       los dos bloques de reservas. En la copia local de prod:
@@ -284,7 +284,7 @@ de semana y es antes del 18-dic). Hora: la fija Fredy, fuera de horario y sin ch
 Todo lo de esta fase se deja hecho el **viernes 2026-12-04**. **Desde ahora no se cambia código en la rama** (si cambia,
 hay que rearmar el kit: lección 18).
 
-- [ ] **B1. Copiar el kit al servidor** (no toca `RockWeb` ni el sitio; ~530 MB). En PowerShell del servidor web:
+- [x] **B1. Copiar el kit al servidor** (no toca `RockWeb` ni el sitio; ~530 MB). En PowerShell del servidor web:
   ```powershell
   robocopy "\\tsclient\C\Users\Servr local Rock RMS\Documents\GitHub\kit_19.9.0_2026-12-04_P7" "C:\upgrade-19.9.0\kit_19.9.0_2026-12-04_P7" /E /R:1 /W:1 /NP
   $k='C:\upgrade-19.9.0\kit_19.9.0_2026-12-04_P7'; $m = Import-Csv "$k\MANIFIESTO_SHA256.csv"
@@ -292,7 +292,10 @@ hay que rearmar el kit: lección 18).
   "archivos: $($m.Count)  distintos: $(@($mal).Count)"; $mal | Select-Object -First 20 Ruta
   ```
   `robocopy` con código 0–7 = bien. Debe decir **`archivos: 3231  distintos: 0`**.
-- [ ] **B2. Herramientas del servidor = las del kit** (lo que pedía el paso R; se adelanta):
+  **Hecho 2026-12-04 13:12 — en verde:** robocopy código 1, 3,253 archivos copiados (3,231 de `RockWeb` + 20
+  herramientas + manifiesto + LEEME), 0 fallidos; verificación `archivos: 3231  distintos: 0`. **Tardó 47 min** por la
+  unidad del Escritorio remoto (~13 MB/min): el lunes ya no se copia nada por ahí.
+- [x] **B2. Herramientas del servidor = las del kit** (lo que pedía el paso R; se adelanta):
   ```powershell
   Rename-Item 'C:\upgrade-19.9.0\herramientas' 'herramientas_antes_P7'
   Copy-Item 'C:\upgrade-19.9.0\kit_19.9.0_2026-12-04_P7\herramientas' 'C:\upgrade-19.9.0\herramientas' -Recurse
@@ -302,7 +305,12 @@ hay que rearmar el kit: lección 18).
   "reversa vieja presente: $(Test-Path 'C:\upgrade-19.9.0\herramientas\19.8.1_reversa_restaurar_bd.sql')"
   ```
   Debe decir `kit: 20  servidor: 20`, ninguna línea de `Compare-Object` y `reversa vieja presente: False`.
-- [ ] **B3. Paso A7** (horario 60 fuera de los bloques de reservas).
+  **Hecho 2026-12-04 13:16 — en verde:** exactamente eso. La carpeta anterior quedó como `herramientas_antes_P7`.
+- [x] **B3. Paso A7** (horario 60 fuera de los bloques de reservas). **Hecho 2026-12-04 13:20–13:23 por Fredy**, desde
+      la configuración de cada bloque: valores de antes confirmados con captura (iguales a la copia local); bloque 2032 →
+      `1,3,4,28,30,34` (la plantilla de «Configuración Domingos» ya muestra solo los 6 horarios de siempre, sin «Mega
+      Sport Camp»; no se pulsó «Aplicar plantilla») y bloque 1606 → `1,3,4,28,30,34,35` (guardado; falta
+      que Fredy confirme el valor reabriendo la configuración y que el escáner siga con «Próximo: Sábado 19:00 h»).
 - [ ] **B4.** Avisar al equipo que `personas.vidareal.tv` estará **fuera de línea ~3 h** el lunes a la hora elegida
       (ventana, verificación y una reversa si hiciera falta): no funcionarán check-in, Dar, boletos ni inscripciones.
       El ministerio de check-in con su respaldo en papel si hubiera actividad.
