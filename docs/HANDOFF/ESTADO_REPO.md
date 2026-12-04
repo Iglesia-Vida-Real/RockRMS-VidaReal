@@ -48,8 +48,8 @@
 > unidos con Rock sin conflictos y revisados), precompilación 0 errores, A1b con lo de prod en verde. Corregido:
 > «Agregar por ID» de PersonMerge sin el candado EDIT de la 19.9.0 y los 3 plugins Odoo/Epay/Cybersource que seguían
 > compilados contra Rock 19.8.1. El plan suma la fase B (avisar; el iPad de P6 de vuelta a prod), la comprobación de
-> que el kit es el código actual, dónde mirar si C10 no levanta, F6 y **una decisión pendiente de Fredy: jobs
-> apagados o no durante la ventana** (plan §4, criterio 9). Detalle en `upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`.
+> que el kit es el código actual, dónde mirar si C10 no levanta, F6 y los jobs durante la ventana: **Fredy
+> decidió apagarlos** (False en C7, después del respaldo C4; True en D8; plan §4, criterio 9). Detalle en `upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`.
 > Sigue: fase A en prod (Fredy corre A1–A5).
 >
 > **2026-12-03 (noche) — dónde quedamos.** Commits **locales sin subir** (push solo con OK de Fredy): `be4aefeeb5`

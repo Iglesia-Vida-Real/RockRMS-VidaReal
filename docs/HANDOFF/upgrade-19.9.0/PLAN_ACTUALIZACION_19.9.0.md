@@ -118,14 +118,15 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
 | 6 | Fuera de horario: no sábado noche ni domingo; sin check-in ni venta grande en curso. **Antes del 18-dic** (la Navidad abre reservas) |
 | 7 | Fredy disponible ~2 h seguidas con acceso al servidor web |
 | 8 | Precompilación completa de `RockWeb` con 0 errores y A1b en verde (hechos 2026-12-04; repetir la precompilación si cambia código antes del kit) |
-| 9 | **Decidido por Fredy:** ¿jobs apagados durante la ventana? (ver la nota de abajo) |
+| 9 | Jobs apagados durante la ventana: **decidido por Fredy (2026-12-04), opción (b)** — pasos C7 y D8 |
 
-> **Jobs durante la ventana (decisión pendiente de Fredy, 2026-12-04).** En la 19.8.1 el `web.config` nuevo traía
-> `RunJobsInIISContext=False` y los jobs no corrieron hasta dar el upgrade por bueno (CHECKLIST 19.8.1, F1). En la
-> 19.9.0 el `web.config` no cambia: queda en True y los ~95 jobs (correos, WhatsApp, Odoo, recordatorios) corren desde
-> C10, mientras se verifica. Si después hubiera que usar E2, lo enviado no se deshace. Opciones: **(a)** dejarlo así
-> (versión menor; menos pasos) o **(b)** ponerlo en False en C2 (sitio detenido) con el mismo script de F1 de la
-> 19.8.1 y devolverlo a True al terminar D, comprobando las 4 llaves en ambos cambios.
+> **Jobs durante la ventana (decidido por Fredy Ramirez, 2026-12-04: opción b).** En la 19.8.1 el `web.config` nuevo
+> traía `RunJobsInIISContext=False` y los jobs no corrieron hasta dar el upgrade por bueno (CHECKLIST 19.8.1, F1). En la
+> 19.9.0 el `web.config` no cambia: sin hacer nada quedaría en True y los ~95 jobs (correos, WhatsApp, Odoo,
+> recordatorios) correrían desde C10, mientras se verifica, y si después hubiera que usar E2 lo enviado no se deshace.
+> Por eso: **False en C7** (sitio detenido y **después** del respaldo C4, para que el respaldo guarde el True original:
+> si se usa E2, los jobs vuelven solos a True) y **True en D8**, al dar el upgrade por bueno. Mismo script que F1 de la
+> 19.8.1; en los dos cambios se comprueban las 4 llaves.
 
 ---
 
@@ -173,7 +174,17 @@ PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwr
       (códigos 0–7 = bien).
 - [ ] **C5. Retirar `Blocks\QREVENT\TestCybersource.ascx(.cs)`**: mover a `C:\deploy-backup\upgrade-19.9.0\retirados\`.
 - [ ] **C6. Copiar el kit encima** (`robocopy` sin `/MIR` ni `/PURGE`) y verificar contra el manifiesto: `distintos: 0`.
-- [ ] **C7. `web.config` sin cambios:** `Get-DiagnosticoServidor.ps1 -SoloLlaves` debe dar los mismos 4 hashes del 27-nov.
+- [ ] **C7. `web.config`: apagar los jobs y comprobar las llaves** (criterio 9). Cambia **solo** `RunJobsInIISContext`
+      (guarda antes una copia; el sitio sigue detenido, no reinicia nada):
+  ```powershell
+  $f = 'C:\inetpub\wwwroot\web.config'; Copy-Item $f 'C:\deploy-backup\upgrade-19.9.0\web.config.antes_C7'
+  $x = New-Object Xml.XmlDocument; $x.PreserveWhitespace = $true; $x.Load($f)
+  $x.SelectSingleNode("/configuration/appSettings/add[@key='RunJobsInIISContext']").SetAttribute('value', 'False'); $x.Save($f)
+  "RunJobsInIISContext = " + $x.SelectSingleNode("/configuration/appSettings/add[@key='RunJobsInIISContext']").GetAttribute('value')
+  powershell -NoProfile -ExecutionPolicy Bypass -File C:\upgrade-19.9.0\herramientas\Get-DiagnosticoServidor.ps1 -SoloLlaves -WebConfig $f
+  ```
+      Debe decir `RunJobsInIISContext = False` y los mismos 4 hashes del 27-nov. (No usar *System Configuration →
+      Web.Config Settings*: ese formulario reescribe además zona horaria, límites de subida, timeout y diagnósticos.)
 - [ ] **C8. Script de reservas especiales:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\QREVENT_SundayService_ReservasEspeciales.sql`
       → verificación `1|1|1|0|1`. Si falla, el candado del script no instala el SP; anotar el error y decidir (sin él,
       el DLL funciona con una reserva por persona, como hoy).
@@ -201,6 +212,12 @@ PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwr
 - [ ] **D7.** `ExceptionLog` desde la línea base de C9: solo el ruido conocido. Comparar con la revisión A2. Ruido
       nuevo esperado: el BlockType de `TestCybersource` (páginas 850/851) sigue en la BD sin su `.ascx` después de C5 y
       da un error al cargarse; no afecta nada (su limpieza es una decisión aparte).
+- [ ] **D8. Encender los jobs** (solo si D1–D7 dieron el upgrade por bueno; si se va a E2, no hace falta: el respaldo
+      C4 trae el True). Mismo script de C7 con `'True'` y la copia a `web.config.antes_D8`; guardar el `web.config`
+      reinicia el sitio solo: **esperar la carga**. Debe decir `RunJobsInIISContext = True` y los mismos 4 hashes. En
+      *Trabajos programados* (Jobs Administration), a los pocos minutos la «Última ejecución» de los jobs frecuentes
+      cambia a la hora de D8. Hasta D8 no corren correos programados ni recordatorios: los envíos directos de D6 sí
+      salen; si uno queda «pendiente», sale al encender los jobs.
 
 Si algo **crítico** (check-in, pagos, inicio de sesión) falla y no se arregla en 30 min → **E2**. Si solo fallan las
 reservas nuevas → **E1**.
