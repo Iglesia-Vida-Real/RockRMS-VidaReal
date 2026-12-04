@@ -286,6 +286,11 @@ renombrado `kit_19.9.0_2026-12-04_OBSOLETO_antes_P7` (no usar; se puede borrar).
 
 **Fecha de la ventana: lunes 2026-12-07** (decidido por Fredy Ramirez el 2026-12-04; cumple el criterio 6: no es fin
 de semana y es antes del 18-dic). Hora: la fija Fredy, fuera de horario y sin check-in ni venta grande en curso.
+**Hora propuesta por Fredy: 8:30** (2026-12-04). **Choque con el check-in de VidAventura** (revisión A2, solo
+conteos): los lunes hay 129–239 check-ins entre ~07:30 y ~14:45 (último: 14:44, 13:59, 14:17), casi todos temprano (el
+viernes 4-dic: 189 a las 09:57). Recomendación de Claude: **lunes 15:00** (después del último check-in; ~3 h hasta las
+18:00, y E2 se puede decidir el mismo día). Si se queda a las 8:30, el check-in de ese lunes va en papel con el
+ministerio avisado. **Decisión final de Fredy: pendiente.**
 Todo lo de esta fase se deja hecho el **viernes 2026-12-04**. **Desde ahora no se cambia código en la rama** (si cambia,
 hay que rearmar el kit: lección 18).
 
@@ -316,10 +321,10 @@ hay que rearmar el kit: lección 18).
       `1,3,4,28,30,34` (la plantilla de «Configuración Domingos» ya muestra solo los 6 horarios de siempre, sin «Mega
       Sport Camp»; no se pulsó «Aplicar plantilla») y bloque 1606 → `1,3,4,28,30,34,35` (confirmado
       por Fredy reabriendo la configuración; el escáner sigue con «Próximo: Sábado 19:00 h»).
-- [ ] **B4.** Avisar al equipo que `personas.vidareal.tv` estará **fuera de línea ~3 h** el lunes a la hora elegida
+- [x] **B4.** (Hecho por Fredy el 2026-12-04, aviso para las 8:30.) Avisar al equipo que `personas.vidareal.tv` estará **fuera de línea ~3 h** el lunes a la hora elegida
       (ventana, verificación y una reversa si hiciera falta): no funcionarán check-in, Dar, boletos ni inscripciones.
       El ministerio de check-in con su respaldo en papel si hubiera actividad.
-- [ ] **B5. El iPad de la prueba P6 apunta otra vez a prod** (la app Rock Check-in quedó apuntando a la PC de
+- [x] **B5. El iPad de la prueba P6 apunta otra vez a prod** (hecho por Fredy el 2026-12-04) (la app Rock Check-in quedó apuntando a la PC de
       desarrollo el 2026-12-03): si no, el check-in real del Mostrador falla.
 - [ ] **B6.** El lunes, antes de C1: confirmar que ningún kiosco de check-in esté en uso.
 - [x] **Aparte (no es parte de la ventana):** certificado de `q.vidareal.tv` (ver A, «Aparte del upgrade»). Es de
