@@ -86,8 +86,20 @@ Todo queda en el respaldo completo del paso C3.
 Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco temporal `D:`). Copiar desde
 `\\tsclient\C\...` la carpeta `herramientas\` del kit.
 
-- [ ] **A1. Diagnóstico del servidor:** `Get-DiagnosticoServidor.ps1 -ConInventario`. Claude compara contra el del 24/27-nov:
+- [x] **A1. Diagnóstico del servidor:** `Get-DiagnosticoServidor.ps1 -ConInventario`. Claude compara contra el del 24/27-nov:
       DLLs del fork, plugins, hashes de llaves, espacio en disco, archivos de `App_Code`.
+      **Hecho 2026-12-04 09:34 — en verde.** Los 3,556 archivos del kit 19.8.1 idénticos en el servidor; nada de RockWeb
+      cambió después del 27-nov 23:36 (`web.config` de F1); `App_Code`, `Plugins`, `Webhooks` y Rock Shop iguales al
+      24-nov (A1b sigue valiendo); los 380 archivos que faltan son exactamente los de `quitar_del_servidor.txt`; llaves
+      y `web.config` iguales; `C:` 172.3 GB libres (limpieza del 2026-12-02); kiosco VidAventura con su CSS y
+      `.nocompile` (el kit 19.9.0 no toca `Themes`). **Errores ASP.NET (Id 1309)**, revisados uno por uno con un resumen
+      sin datos personales (30 días, 171): ninguno de código propio. Nuevo desde la 19.8.1: 25 de
+      `CheckInContextSetter` (Check-in Manager) — fallo de Rock cuando la dirección trae `CampusId`/`LocationId`/
+      `ScheduleId`: redirige y la página carga bien (reproducido en local), pero deja el error; sigue igual en 19.9.0,
+      19.10 y 20.1 (Rock lo corrigió solo en develop, `options.Campuses?.Count`). El resto: escaneos de bots (`.env`,
+      `trace.axd`, `index.php`), enlaces rotos de `GetImage.ashx` y Lava sin procesar en un enlace (ya estaban antes),
+      2 de `RockPage.OnSaveStateComplete` (core, raros; mirarlos en A2), 1 de LMS (core) y 1 de `EditFamily` del kiosco
+      (viene de la 18.1, sin arreglo en Rock: la familia sí se guarda, el kiosco muestra error al seguir al check-in).
 - [x] **A1b. Lo que solo existe en prod, probado con la 19.9.0 en local** (lección 3; hecho 2026-12-04 con las muestras
       del 24-nov, `muestras_prod_20261124_1513.zip` del paquete privado): `App_Code` de prod (`GetMinePass.cs`,
       `GetMinistryPass.cs`, `WhatsAppSms.ashx.cs` viejo), los 2 `.ashx` de pases, las DLLs del Rock Shop de prod y las
