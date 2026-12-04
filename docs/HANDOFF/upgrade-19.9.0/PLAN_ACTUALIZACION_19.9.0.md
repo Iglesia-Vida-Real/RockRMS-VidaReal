@@ -153,10 +153,20 @@ Carpeta de trabajo en el servidor web: `C:\upgrade-19.9.0\` (**nunca** el disco 
       «Mega Sport Camp» repite lunes a viernes (es un campamento: correcto, no se toca).
 - [x] **A4. Llaves REST:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_llaves_rest.sql` (las que la 19.9 dejaría de aceptar).
       **Hecho 2026-12-04 10:27 — en OK:** 4 llaves, 0 sin confirmar, 0 bloqueadas, 0 inactivas: la 19.9 no rechaza ninguna.
-- [ ] **A5. Ensayo del respaldo:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_respaldo_bd.sql` con el sitio arriba
+- [x] **A5. Ensayo del respaldo:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\19.9.0_respaldo_bd.sql` con el sitio arriba
       (COPY_ONLY: no afecta los respaldos automáticos). Debe decir «OK: respaldo de esta corrida, con checksum». Da el
-      tiempo real y confirma espacio y permisos.
-- [ ] **A6. Claude revisa A1–A5 y da el ir / no ir** por escrito.
+      tiempo real y confirma espacio y permisos. **Hecho 2026-12-04 10:48 — OK** (hashes de los 2 archivos verificados
+      antes): **55 s**, 8,135 MB → **1,946 MB** comprimido, con checksum, no dañado, y esta vez **RESTORE VERIFYONLY sí
+      corrió: «el archivo es válido»**. Confirma que hay espacio en la carpeta de respaldos del servidor SQL para el
+      `.bak` de la 19.8.1 más este (lo que el bloque 4 de A3 no pudo ver). Estado respaldado: última migración core
+      `202605122315282_UpdateExistingToCoreAzureBlobStorageProvider`, 296 migraciones de plugin «Rock», sin el script de
+      reservas especiales. El archivo `Rock18_antes_19.9.0.bak` queda en el servidor SQL; C3 lo reemplaza en la ventana
+      (la reversa se niega con uno de más de 8 h, así que este ensayo nunca se usará por error).
+- [x] **A6. Claude revisa A1–A5 y da el ir / no ir** por escrito. **2026-12-04 — prod: IR.** Criterios 1–4 en verde
+      (A1–A5); 6–7 se deciden al fijar la fecha; 9 decidido. **Falta antes de armar el kit:** P6 (pruebas de Fredy con iPad
+      e impresora), repetir la precompilación de `RockWeb` (criterio 8: cambió código el 2026-12-04, Check-in Manager y
+      Family Hub), y luego §5 (kit, P3/P4 contra el build del kit, P7 sobre el diff final). Si pasan más de ~7 días
+      hasta la ventana o alguien despliega algo en prod, repetir A1 y A3 (la revisión R de la ventana los repite de todos modos).
 
 ### Criterios de ir / no ir (todos)
 
