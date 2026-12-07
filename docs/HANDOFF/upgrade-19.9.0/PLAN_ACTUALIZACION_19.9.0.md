@@ -534,7 +534,11 @@ reservas nuevas → **E1**.
     reversa), desactivar o borrar el trabajo antes: ese DLL no trae la clase.
 - [ ] F4. Con aprobación de Fredy: unir la rama de la actualización a `Produccion_RockRMS_VidaReal_v19.8.1` (o crear la
       rama de producción de la 19.9.0 con el nombre que él elija) y el tag `vidareal-prod-<fecha>`. Registrar en
-      `ESTADO_REPO.md`.
+      `ESTADO_REPO.md`. Comprobar que la rama resultante trae `GUIA_PROXIMO_UPGRADE.md` con el historial completo
+      (§0) y las carpetas `upgrade-19.8.1/` y `upgrade-19.9.0/` (regla de Fredy del 2026-12-07: las notas de todos los
+      upgrades van en cada rama).
+- [x] **Lecciones de esta ventana** en `../GUIA_PROXIMO_UPGRADE.md` (§0 historial, §1b tiempos reales, lecciones 53–80,
+      herramientas de la 19.9.0 en §3, checklist §5 y pendientes §6). Hecho el 2026-12-07.
 - [ ] F5. Después de 2–4 semanas sin problemas: borrar el `.bak` y el respaldo de archivos de la 19.9.0 (y los de la
       19.8.1 que siguen pendientes desde el 27-nov).
 - [ ] F6. Cerrar el acceso a `6229` desde la red local en la PC de desarrollo (regla de firewall y reserva de URL de la

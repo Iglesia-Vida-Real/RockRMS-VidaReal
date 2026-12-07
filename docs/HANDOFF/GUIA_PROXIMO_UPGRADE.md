@@ -1,6 +1,19 @@
-# Guía para el próximo upgrade de Rock — lo aprendido en 18.1 → 19.8.1
+# Guía para el próximo upgrade de Rock — lo aprendido en 18.1 → 19.8.1 y 19.8.1 → 19.9.0
 
-Escrita el 2026-11-25, con la fase A de producción completa y el upgrade a 19.8.1 listo para su ventana.
+## 0. Historial de upgrades (leer completo antes de empezar el siguiente)
+
+**Regla (Fredy Ramirez, 2026-12-07):** cada upgrade deja aquí sus notas, **por pequeñas que sean**, y esta guía con
+todas las carpetas `docs/HANDOFF/upgrade-<versión>/` viaja en **cada rama** que se cree. La rama del siguiente upgrade
+se crea desde la rama **que corre en prod** (hasta el paso F4 de un upgrade, esa es la rama de la actualización, no la
+de producción); al crearla, comprobar que trae todas las filas de esta tabla y sus carpetas.
+
+| Upgrade | Fecha en prod | Rama | Documentos | Resultado |
+|---|---|---|---|---|
+| 18.1 → 19.8.1 | 2026-11-27, 21:52–23:38 | `Produccion_RockRMS_VidaReal_v19.8.1` | [`UPGRADE_19.8.1.md`](UPGRADE_19.8.1.md), [`PLAN_PRUEBAS_19.8.1.md`](PLAN_PRUEBAS_19.8.1.md), [`upgrade-19.8.1/`](upgrade-19.8.1/) | Bien; detalle en la CHECKLIST § «Resultado de la ventana» |
+| 19.8.1 → 19.9.0 (+ reservas especiales) | 2026-12-07, 08:28–08:51 (verificación hasta las 10:38) | `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0` | [`upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md`](upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md) (plan + resultado de cada paso), [`upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`](upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md) | Bien; todo en verde. §1b y lecciones 53–80 |
+
+Escrita el 2026-11-25, con la fase A de producción completa y el upgrade a 19.8.1 listo para su ventana. Ampliada el
+2026-12-07 con el upgrade a 19.9.0.
 Responsable del upgrade 19.8.1: **Fredy Ramirez**. Para el detalle de cada paso de este upgrade:
 [`UPGRADE_19.8.1.md`](UPGRADE_19.8.1.md) (runbook), [`PLAN_PRUEBAS_19.8.1.md`](PLAN_PRUEBAS_19.8.1.md) y
 [`upgrade-19.8.1/CHECKLIST_PRODUCCION_19.8.1.md`](upgrade-19.8.1/CHECKLIST_PRODUCCION_19.8.1.md) (el día de prod).
@@ -25,6 +38,28 @@ procedimiento «ideal» de largo plazo (Rock limpio + mover lo propio a plugins)
 
 Lo que más tiempo ahorró: **probar 18.1 y 19 lado a lado** con la misma copia de BD (cada diferencia es de la 19, no
 de los datos) y hacer **todo el análisis de prod antes de la ventana**, con el sitio arriba.
+
+## 1b. Cómo se hizo el 19.9.0 (en orden, con tiempos reales)
+
+Un salto «menor» (0 migraciones del core, 11 hotfixes del plugin «Rock»), pero con un cambio propio de BD (reservas
+especiales) en la misma ventana. Responsable y aprobador: Fredy Ramirez. Claude preparó, probó en local y revisó cada
+salida de prod; Fredy ejecutó todo en el servidor.
+
+| Fase | Qué | Cuándo | Duración real |
+|---|---|---|---|
+| Merge | Rama de la actualización = rama de prod + tag upstream `19.9.0` (0 conflictos) | 2-dic | ~1 h con build |
+| Pruebas locales | `PRUEBAS_LOCALES_19.9.0.md` (boletería, check-in iPad + etiqueta, reservas, llaves REST, hotfixes) | 2 y 3-dic | 1½ días |
+| Plan | `PLAN_ACTUALIZACION_19.9.0.md`; ensayo de respaldo/restauración y de la reversa parcial de reservas en local | 3-dic | 1 día; aprobado por Fredy el 3-dic |
+| Revisión de la unión | 650 de 682 archivos propios idénticos a prod; 10 unidos con Rock revisados; precompilación de RockWeb | 4-dic mañana | ~3 h |
+| Fase A en prod | A1 diagnóstico, A2/A2b revisión de errores desde la 19.8.1, A3 preflight, A4 llaves REST, A5 ensayo de respaldo (55 s, 1.9 GB) → A6 ir | 4-dic 9:30–10:50 | ~1½ h, sin cortar el servicio |
+| P7 | Revisión independiente del diff final: 7 hallazgos corregidos y probados (tabla en el PLAN §3; lección 68) | 4-dic mediodía | ~2 h |
+| Kit | `kit_19.9.0_2026-12-04_P7` (de `55439dcdcf`): 3,231 archivos, 530 MB; frente a prod 187 cambian, 15 nuevos, 0 borrados | 4-dic 12:15 | 20 min |
+| Fase B | B1 kit al servidor (**47 min** por la unidad del Escritorio remoto), B2 herramientas, B3 horario de VidAventura fuera de los bloques de reservas, B4 aviso al equipo, B5 iPad a prod | 4-dic 13:12–14:00 | ~1 h |
+| R + ventana C1–C10 | Revisión final; mantenimiento, respaldo BD (57 s) y RockWeb, copiar kit (~3 min), jobs apagados, script de reservas, línea base, arrancar (~1½ min) | **7-dic 08:28–08:51** | 23 min |
+| Verificación D1–D7 | Humo HTTP y BD, migraciones, check-in con etiqueta, Dar Q1, reservas, correo/WhatsApp/eventos, errores | 7-dic 08:54–09:58 | ~1 h |
+| D8 | Jobs encendidos; revisión de jobs y errores | 7-dic 10:00–10:38 | ~40 min |
+
+Total con el sitio fuera de línea: **23 min**. Total hasta dar por cerrado: ~2 h 10 min (el aviso al equipo fue de 3 h).
 
 ---
 
@@ -56,7 +91,11 @@ DLLs del Rock Shop. **No trae contraseñas ni llaves, a propósito**: se piden a
 gestor de contraseñas o en el servidor. Lo entrega el titular en mano. No va aquí porque este repo es público.
 En resumen:
 
-- **Sitio en vivo:** `C:\inetpub\wwwroot` (Rock 19.8.1 desde el 27-nov). Las carpetas y el `.zip` de versiones
+- **Sitio en vivo:** `C:\inetpub\wwwroot` (Rock 19.9.0 desde el 7-dic; 19.8.1 del 27-nov al 7-dic).
+- **De la 19.9.0** (7-dic): kit y herramientas en `C:\upgrade-19.9.0\`; respaldo de RockWeb, `web.config.antes_C7` y
+  `.antes_D8`, archivos retirados y log de la copia en `C:\deploy-backup\upgrade-19.9.0\`; el `.bak` de la BD en la
+  carpeta de respaldos del servidor SQL; resultados en el paquete privado (`05_RESULTADOS_UPGRADE_19.9.0`). Borrar
+  después de 2–4 semanas sin problemas (PLAN 19.9.0 F5). Las carpetas y el `.zip` de versiones
   anteriores que había al lado se borraron el 2026-12-02 (antes se comprobó que IIS solo usa `wwwroot`).
 - **Kit y herramientas del upgrade:** en una carpeta de trabajo en `C:` del servidor web (fuera del sitio).
 - **Respaldos del 27-nov** (conservar al menos un mes): la BD 18.1 en la carpeta de respaldos del servidor SQL y el
@@ -83,7 +122,15 @@ van dentro del kit, en `herramientas\`.
 | `Invoke-SqlDesdeWeb.ps1` | Corre un `.sql` contra la BD **desde el servidor web** con la conexión del sitio, sin mostrarla | Nada |
 | `19.8.1_preflight_bd_prod.sql` | 14 revisiones de la BD de prod (versión SQL, migraciones = copia probada, cifrados V2, bloques sobre `.ascx` retirados, permisos de respaldo/restauración…) | **Copiar con el nombre nuevo** y actualizar los valores esperados: última migración del core, filas de `PluginMigration` por plugin, lista de `.ascx` retirados (de la nueva `quitar_del_servidor.txt`) y sus conteos |
 | `19.8.1_respaldo_bd.sql`, `19.8.1_reversa_restaurar_bd.sql`, `19.8.1_linea_base.sql` | Respaldo COPY_ONLY verificado, reversa y línea base, vía `Invoke-SqlDesdeWeb.ps1` | Nombre del `.bak` y, en la reversa, la última migración esperada de la versión vieja |
-| `New-KitUpgrade.ps1` | Arma el kit y su manifiesto | `-Base` = la rama de prod; regenerar `quitar_del_servidor.txt` (punto de partida: `git diff --diff-filter=D --name-only <base> <tag> -- RockWeb`, más DLLs y bundles que el build nuevo ya no produce; ver `UPGRADE_19.8.1.md` §7) |
+| `New-KitUpgrade.ps1` | Arma el kit y su manifiesto | `-Base` = la rama de prod; regenerar `quitar_del_servidor.txt` (punto de partida: `git diff --diff-filter=D --name-only <base> <tag> -- RockWeb`, más DLLs y bundles que el build nuevo ya no produce; ver `UPGRADE_19.8.1.md` §7). Desde la 19.9.0: `-Version <nueva>` decide qué herramientas lleva el kit; agregar la versión nueva al script |
+| **De la 19.9.0** (usar estas como base, no las de la 19.8.1) | | |
+| `19.9.0_preflight_bd_prod.sql` | Ir / no ir: migraciones contra la copia probada, estado de scripts propios, lo que la versión borra (bloque 12b), permisos | Copiar con el nombre nuevo; valores esperados (última migración core, filas «Rock»), bloque 12b con lo que borren los hotfixes nuevos |
+| `19.9.0_respaldo_bd.sql` | Respaldo COPY_ONLY con **candado de estado** (se niega si la BD ya está actualizada) | Nombre del `.bak` y los valores del candado (filas «Rock», última migración, marcas de scripts propios) |
+| `19.9.0_reversa_restaurar_bd.sql` | Reversa total con candado de antigüedad (`@MaxHoras` = 8) y salida de RESTORING | Nombre del `.bak`; el estado esperado |
+| `19.9.0_revision_prod.sql` + `19.9.0_revision_detalle.sql` | Errores, jobs, check-in, reservas, pagos y comunicaciones por día desde la ventana anterior (A2, A2b): la **línea base de ruido** | `@Ventana` y `@Desde` = la ventana anterior |
+| `19.9.0_llaves_rest.sql` | Llaves REST que dejarían de funcionar | Revisar si la versión nueva cambia reglas de llaves |
+| `19.9.0_humo.ps1` + `19.9.0_humo_bd.sql` | Humo HTTP (14 páginas, versión en el login, bundles) y de BD (scripts propios, migraciones, errores y jobs desde `@Desde`) | Versión esperada, filas «Rock», páginas y bundles nuevos |
+| `Invoke-SqlDesdeWeb.ps1` | (Ver arriba.) Desde P7 escribe cada línea al momento, nombra con segundos y sale con código 2 si hay errores SQL | Nada |
 
 ---
 
@@ -257,38 +304,167 @@ Cada punto: qué falló → cómo se resolvió. Resultados de las pruebas en `up
     que solo existe en prod (A1b). Además, cuando upstream agrega un candado de seguridad a los botones de un bloque,
     revisar los botones **propios** del mismo bloque (pasó con «Agregar por ID» en PersonMerge). Antes de aprobar el
     plan de cualquier upgrade, cruzarlo contra la checklist del anterior.
+
+### De la ventana de la 19.9.0 (2026-12-04 a 2026-12-07) — todas, por pequeñas que sean
+
+**Fecha, hora y avisos**
+
+53. **La hora de la ventana se decide con el calendario de los ministerios, no solo con el de la semana.** La propuesta
+    de las 8:30 chocaba con el check-in de VidAventura entre semana del «Mega Sport Camp» (horario 60, lunes a
+    viernes). Fredy lo resolvió con el dato que solo él tenía: el camp terminaba el viernes 4-dic, así que el lunes 7
+    a las 8:30 no había check-in. Antes de fijar la hora, preguntar qué actividades con check-in hay ese día.
+54. **El aviso al equipo fue de 3 h y se usaron 23 min fuera de línea y ~2 h de verificación.** El margen sirvió: la
+    verificación a mano (check-in con etiqueta, donación, reservas, correo, WhatsApp, eventos) es lo que más tarda.
+55. **El plazo para volver atrás por completo (E2) se anota en voz alta al terminar C3.** La reversa se niega a usar un
+    respaldo de más de 8 h; con C3 terminado a las 08:34:38, E2 solo se podía decidir hasta ~16:34. Decirlo en ese
+    momento y tenerlo presente al encender los jobs (D8): después de D8 lo enviado no se deshace aunque se use E2.
+
+**Copias y kit**
+
+56. **La unidad del Escritorio remoto (`\\tsclient`) copia a ~13 MB/min**: el kit de 530 MB tardó 47 min (B1). Por eso
+    el kit se copia al servidor **días antes** (fase B) y se verifica contra el manifiesto; en la ventana solo se
+    copia de un disco local del servidor a otro (C6 tardó ~3 min). Repetir la verificación del kit en R.
+57. **Si el kit se rearma (p. ej. después de P7), renombrar el viejo a `…_OBSOLETO_…`** y comprobar en R que
+    `git diff --name-only <commit del kit> HEAD` solo lista documentos. El 7-dic solo había cambiado el plan.
+58. **Comandos largos para pegar en el servidor: una sola línea con `;`.** Los bloques de varias líneas se pegaron bien
+    en PowerShell 5.1, pero una línea es más difícil de cortar a medias. Las here-strings `@' … '@` sí se pueden pegar
+    (la consola muestra `>>` en cada línea y está bien).
+59. **Al final de la ventana, copiar los resultados del Escritorio del servidor al paquete de handoff con un solo
+    comando** (`Copy-Item "$env:USERPROFILE\Desktop\*<yyyyMMdd>*.txt" "\\tsclient\…\05_RESULTADOS_UPGRADE_<versión>\"`).
+    `Invoke-SqlDesdeWeb.ps1` y `19.9.0_humo.ps1` ya nombran sus salidas con la fecha.
+
+**Jobs y `web.config`**
+
+60. **Jobs apagados mientras se verifica (C7 `False` después del respaldo C4, D8 `True`) funcionó como se planeó.**
+    Durante D no salió ningún correo programado ni recordatorio; los envíos directos de prueba (correo, WhatsApp) sí.
+    El script cambia solo esa llave con `XmlDocument` + `PreserveWhitespace` y comprueba los 4 hashes de llaves
+    (`Get-DiagnosticoServidor.ps1 -SoloLlaves`). **Guardar el `web.config` reinicia el sitio** (en D8 hay que esperar la
+    carga). No usar *System Configuration → Web.Config Settings*: reescribe otros ajustes.
+61. **Los 4 hashes de llaves de prod** (`PasswordKey`, `DataEncryptionKey`, `machineKey` validación y descifrado) están
+    en `upgrade-19.8.1/CHECKLIST_PRODUCCION_19.8.1.md` (paso de la llave y tabla de criterios). Compararlos contra ese
+    documento, no de memoria. Son hashes cortos: no revelan las llaves.
+62. **Después de encender los jobs, esperar ~10 min y volver a correr el humo de BD**: su bloque 4 muestra cuántos
+    corrieron y si alguno terminó con error (`95|17|0|1|OK` el 7-dic: 17 corrieron, 0 con error, 1 aviso conocido).
+
+**Errores: qué es ruido**
+
+63. **Comparar errores por día contra la revisión de la fase A (A2), no por cantidad absoluta.** Después de D8 salieron
+    cientos de errores en minutos, todos de jobs que ya fallaban antes al mismo ritmo: una vista de datos con SQL que
+    apunta a una BD fuera de línea (~2,900/día desde el 26-ago) y una integración que llama a un servidor de pruebas de
+    Odoo que ya no existe (~860/día). La revisión A2 (`19.9.0_revision_prod.sql`) da la frecuencia de cada error antes
+    del upgrade: con ella se descarta en un minuto. Arreglar esos dos antes del próximo upgrade deja el registro limpio.
+64. **Ruido conocido del arranque de la 19** (cada vez que el sitio arranca, también en D8): `.ascx` que ya no existen
+    (bloques viejos en páginas: `TestCybersource`, `eventos.ascx.cs`, `ReservationEntry` de rocks_pillars,
+    `SundayServiceScanner`, `FamilyHub.ascx`, `CheckInOutViews`, `FamilyPreRegistration2`, `SnippetTypeList`,
+    `PersistedDataViewList`), el aviso de SendGrid sin llave de verificación y `AIAgentSessionAnchor` (trampa 2 de
+    `CLAUDE.md`). Ninguno afecta.
+65. **«Invalid viewstate» + «Invalid length for a Base-64» + «client disconnected» a la misma hora = una página abierta
+    antes del reinicio** a la que se le dio clic después. No es del upgrade. Pedir al equipo que **recargue las
+    páginas** que tenga abiertas cuando el sitio vuelve.
+66. **«Nullable object must have a value» en `FinancialPaymentDetail.PostSave`** es del core de Rock (transacciones
+    sin lote: `transaction.BatchId.Value`); ya pasaba en la 19.8.1 (~17/día). El pago se guarda. No confundirlo con un
+    fallo de Dar: la pila lo dice.
+67. **El humo de BD contaba su propia frase final como «REVISAR»** («líneas REVISAR: 1» con todo en verde). Corregido el
+    7-dic en `19.9.0_humo_bd.sql`; al copiar herramientas para otra versión, ninguna frase informativa debe llevar la
+    palabra de alerta (el ejecutor la cuenta y la colorea sin distinguir mayúsculas).
+
+**Revisiones antes de la ventana**
+
+68. **P7 (revisión independiente del diff final, sin ver las conclusiones propias) encontró 7 problemas reales** que las
+    pruebas no vieron (tabla en el PLAN §3): la puerta de reservas rechazaba fechas de horarios quitados de la
+    plantilla, textos sin `notranslate`, el respaldo podía pisarse después de actualizar, la reversa no salía de
+    RESTORING, el ejecutor de SQL decía «LISTO» con errores, el preflight dejaba errores sin permiso y el kit traía la
+    reversa vieja. **Mantener P7 en cada upgrade** y verificar cada hallazgo en los datos antes de corregirlo.
+69. **Un horario que solo es de check-in (sin reserva) no debe estar en los bloques de reservas** (A7: el horario 60
+    estaba en `AllowedScheduleIds` de los bloques 2032 y 1606). Revisar la configuración de los bloques de reservas
+    antes de cada upgrade. Se cambia desde la configuración del bloque, sin tocar el horario.
+70. **El iPad de la prueba local queda apuntando a la PC de desarrollo** (P6). Regresarlo a prod antes de la ventana
+    (B5) o el check-in real de D3 falla.
+71. **Certificados https: revisarlos días antes** (son de Let's Encrypt, gratuitos, 90 días, los renueva *Certify The
+    Web* en el servidor; versión Community sin licencia, basta). El job ACME de Rock nunca renovó nada. En R basta
+    leer desde la PC la fecha de vencimiento.
+
+**Verificación (fase D)**
+
+72. **Claude puede revisar en la sesión de Fredy, en el navegador integrado, lo que es solo lectura** (Check-in Manager,
+    «Editar plantilla» → Cancelar, listas de servicios especiales, Trabajos programados), después de que Fredy inicie
+    sesión él mismo. Ahorra capturas. Nunca teclear contraseñas ni datos de pago: la donación de prueba la hace Fredy.
+73. **Check-in Manager en el nivel del edificio (p. ej. «CCI. Zona 10») muestra 0**: los check-ins quedan en las salas.
+    Que cargue y deje cambiar campus y ubicación sin error es la prueba; para ver el check-in hay que bajar a la sala.
+74. **La ventana «Rock Information» (botón de versión) sale en blanco si se entra por `http://localhost`** en el
+    servidor: el navegador bloquea el recuadro. Por `personas.vidareal.tv` sí sale. No es un error.
+75. **Probar que una reserva de domingo y una especial conviven en prod obliga a hacer visible el especial**: el 7-dic
+    se puso Navidad 13:00 «En la app desde hoy», se reservó, se canceló y se regresó al 18-dic. Mientras estuvo así,
+    cualquier persona podía verlo y reservar. Si se repite: hacerlo en minutos, cancelar las reservas de prueba,
+    regresar la fecha y **verificar en la lista de especiales** que dice 0 reservados y la fecha original.
+76. **Las pruebas de D hechas por personas se anotan con quién las hizo** (Fredy, alguien de eventos) y lo que no se
+    pudo probar queda como pendiente con nombre (el 7-dic: Wallet con un iPhone). No bloquea si no es crítico
+    (check-in, pagos e inicio de sesión sí bloquean).
+
+**Repositorio y comunicación**
+
+77. **Después de la ventana, prod corre la rama de la actualización**, no la de producción, hasta el paso F4 (unirlas
+    con aprobación). Anotarlo el mismo día en `CLAUDE.md` y `ESTADO_REPO.md`; la rama del siguiente upgrade se crea
+    desde la que corre en prod (§0).
+78. **Todo en español, con palabras sencillas.** Una respuesta en inglés a media ventana obligó a parar y revisar
+    (Fredy: «te pasaste a inglés y no entiendo nada»). Los mensajes de error de Rock se citan como salen, pero la
+    explicación va en español.
+79. **Ir paso a paso: un comando, su captura, la revisión y el siguiente.** Así se hizo toda la ventana; ningún paso se
+    adelantó sin ver la salida del anterior. Cada commit y cada `push` llevan el OK de Fredy.
+80. **Las notas se escriben el mismo día** (resultado y hora de cada paso en el plan, lecciones aquí). Lo que no se
+    anota se olvida para la siguiente versión (pasó con tres revisiones de la 19.8.1; lección 52).
+
 ---
 
 ## 5. Checklist corta para el próximo upgrade
 
+0. **Leer esta guía completa (§0 a §6) y los documentos de cada upgrade de la tabla del §0.** Comprobar que la rama
+   nueva trae todas las carpetas `docs/HANDOFF/upgrade-*/`.
 1. Pedir **antes de empezar** los accesos que faltan (VM SQL, Azure) — ver §2.
 2. Copia de la BD de prod a local, **aislada**; tag `vidareal-prod-<fecha>` del estado de prod.
-3. Rama de prueba con la versión nueva (merge o Rock limpio, según `CAMBIOS_VS_UPSTREAM.md`); build; arranque.
-4. Plan de pruebas lado a lado (copiar `PLAN_PRUEBAS_19.8.1.md` como base), incluido el check-in real.
-5. Kit con `New-KitUpgrade.ps1` y lista de retiro regenerada.
-6. Fase A en prod: diagnóstico + inventario → muestras probadas en local → preflight actualizado → `web.config`
-   fusionado → ensayo de respaldo → ir / no ir.
-7. Ventana con la checklist (copiar `CHECKLIST_PRODUCCION_19.8.1.md` y actualizar nombres y valores esperados).
-8. Al terminar: registrar resultado en el runbook y `ESTADO_REPO.md`; unir la rama del upgrade a la de prod en un paso
-   aparte y aprobado.
+3. Rama `Actualizacion_RockRMS_VidaReal_v<actual>_a_v<nueva>` **desde la rama que corre en prod** (§0) + la versión
+   nueva (merge o Rock limpio, según `CAMBIOS_VS_UPSTREAM.md`); refrescar las `Dependencies\Rock*.dll` de los 3 plugins
+   (lección 52); build; arranque.
+4. Pruebas locales (base: `upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`; para un salto mayor, también
+   `PLAN_PRUEBAS_19.8.1.md` lado a lado), incluido el check-in real con iPad y etiqueta y la precompilación de RockWeb.
+5. Plan de prod (base: `upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md`, que ya trae fases A–F, jobs apagados, R, E1/E2 y
+   el resultado de cada paso); cruzarlo contra el plan y la checklist anteriores (lección 52); aprobación de Fredy.
+6. Fase A en prod: diagnóstico + inventario → revisión de errores desde la ventana anterior (línea base de ruido) →
+   preflight → llaves REST → ensayo de respaldo → ir / no ir.
+7. P7: revisión independiente del diff final; corregir lo confirmado; kit con `New-KitUpgrade.ps1`.
+8. Fase B días antes: kit al servidor y verificado, herramientas, configuración de bloques, aviso al equipo, iPad a
+   prod, certificados. Hora de la ventana con el calendario de check-in (lección 53).
+9. Ventana R, C, D con el plan, una salida a la vez; jobs apagados hasta D8.
+10. El mismo día: resultado y hora de cada paso en el plan; lecciones nuevas en esta guía (§4) y fila en la tabla del
+    §0; `CLAUDE.md` y `ESTADO_REPO.md`; resultados al paquete de handoff. Unir la rama del upgrade a la de prod en un
+    paso aparte y aprobado (F4).
 
 ---
 
 ## 6. Pendientes que conviene resolver antes del próximo upgrade
 
-- **Rama de producción en GitHub:** todo lo propio está en `Produccion_RockRMS_VidaReal_v19.8.1` (tag `vidareal-prod-20261127` = lo que corre en prod). Es la rama por defecto en GitHub desde el 2026-11-30. El repo sigue **público**: GitHub no deja hacer privado un fork de más de 1 GB sin pedirlo a soporte (ver `ESTADO_REPO.md`).
+- **Rama de producción en GitHub:** desde el 2026-12-07 prod corre `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`
+  (kit de `55439dcdcf`); `Produccion_RockRMS_VidaReal_v19.8.1` (tag `vidareal-prod-20261127`) sigue en la 19.8.1 hasta
+  el paso F4 del plan 19.9.0 (unirlas y su tag, con aprobación de Fredy). Es la rama por defecto en GitHub desde el
+  2026-11-30. El repo sigue **público**: GitHub no deja hacer privado un fork de más de 1 GB sin pedirlo a soporte (ver
+  `ESTADO_REPO.md`).
+- **Pendientes que dejó la ventana de la 19.9.0** (ya pasaban antes; PLAN 19.9.0 F1b): la vista de datos con SQL a una
+  BD fuera de línea, la integración que llama a un servidor de pruebas de Odoo, el workflow «Compromiso de Membresía»
+  (atributo de persona inválido), Wallet sin probar con iPhone. Los dos primeros llenan el registro de errores (~3,700
+  al día) y esconden errores nuevos: arreglarlos antes del próximo upgrade.
+- **Reservas (PLAN 19.9.0 F3/F3b):** guardar la plantilla de cada sede y crear el job nocturno de cupos.
 - **Accesos no transferidos**: VM SQL, login sysadmin, Azure (sin ellos no se pueden usar los respaldos automáticos).
 - **Horario «Domingo 7:00 h» (Schedule 3) en prod:** en la copia local (modificado el 2026-11-20) su regla repite
   **todos los días** (`BYDAY=SU,MO,TU,WE,TH,FR,SA`). Si en prod está igual, «Aplicar plantilla» crearía cupos de 7:00
   de lunes a sábado. Revisarlo en prod antes de aplicar la plantilla y antes de la automatización de horarios.
-- **Despliegue de reservas especiales** (2026-12-02): SQL `QREVENT_SundayService_ReservasEspeciales.sql` y luego
-  `Rock.Blocks.dll` + bundles `SundayServiceCapacityAdmin` y `SundayServiceRegistration` (ver `Rock.Blocks/QREVENT/CHANGES.md`).
+- ~~**Despliegue de reservas especiales**~~ — **hecho en la ventana de la 19.9.0 (2026-12-07, paso C8)**.
 - **Mover el código propio del core a plugins** (recomendación de `CAMBIOS_VS_UPSTREAM.md`): cada upgrade sería mucho
   más corto.
 - **`App_Code\WhatsAppSms.ashx.cs`**: prod tiene una versión anterior a la del repo (sin la atribución del remitente
   por wamid). Decidir si se despliega la del repo, en una ventana propia.
-- **Archivos solo de prod**: `Blocks\QREVENT\TestCybersource.ascx` (bloque de prueba de pagos en las páginas 850/851;
-  no compila desde la 19; se dejó así a propósito el 2026-11-27), plugins Apollos y `Asistencia`, DLLs viejas en
+- **Archivos solo de prod**: `Blocks\QREVENT\TestCybersource.ascx` se retiró en la 19.9.0 (C5; está en la carpeta de
+  respaldo), pero su BlockType sigue en las páginas 850/851 y deja un error al cargarlas: decidir si se borran esas
+  páginas o el bloque. Además: plugins Apollos y `Asistencia`, DLLs viejas en
   `Bin`: decidir si se retiran. Ver CHECKLIST § «Resultado de la ventana», punto 4 de los pendientes.
 - **Llave de verificación de los webhooks de SendGrid** (aviso nuevo de la 19; sin ella todo funciona como en la 18.1;
   se dejó así a propósito el 2026-11-27).

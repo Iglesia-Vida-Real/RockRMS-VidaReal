@@ -37,7 +37,7 @@ menores sí procede); cero secretos en el repo.
 | Entender el proyecto (colaborador nuevo) | `docs/HANDOFF/GUIA_COLABORADORES.md` |
 | Montar el ambiente / compilar / correr | `docs/HANDOFF/SETUP_DESARROLLO.md` |
 | Desplegar a prod | `docs/HANDOFF/DEPLOY_PRODUCCION.md` (+ runbook del módulo) |
-| Actualizar Rock a otra versión | `docs/HANDOFF/GUIA_PROXIMO_UPGRADE.md` (lecciones del 18.1 → 19.8.1) |
+| Actualizar Rock a otra versión | `docs/HANDOFF/GUIA_PROXIMO_UPGRADE.md` (historial de upgrades en su §0; lecciones del 18.1 → 19.8.1 y 19.8.1 → 19.9.0) |
 | Estado git, ramas, pendientes | `docs/HANDOFF/ESTADO_REPO.md` |
 | Mapa de toda la documentación por módulo | `.claude/CONTEXT_INDEX.md` |
 | Contexto técnico transversal (stack, convenciones, zonas delicadas) | `.claude/PROJECT_CONTEXT.md` |
@@ -175,7 +175,13 @@ cada salto) y solo al final meter el desarrollo propio, idealmente movido a plug
 **Antes de empezar cualquier upgrade, leer `docs/HANDOFF/GUIA_PROXIMO_UPGRADE.md`**: cómo se hizo el 18.1 → 19.8.1
 (merge en la rama `Produccion_RockRMS_VidaReal_v19.8.1`, pruebas lado a lado, kit, fase A en prod), datos fijos del servidor de
 prod (RockWeb en `C:\inetpub\wwwroot`, sitio `Default Web Site`, `D:` temporal de Azure, sin acceso a la VM SQL), las
-herramientas de `Dev Tools/Upgrade/` y las trampas que costaron tiempo.
+herramientas de `Dev Tools/Upgrade/` y las trampas que costaron tiempo. Para un upgrade se parte del último:
+`docs/HANDOFF/upgrade-19.9.0/` (plan con fases A–F y el resultado de cada paso del 2026-12-07).
+
+**Notas de cada upgrade (regla de Fredy Ramirez, 2026-12-07):** cada upgrade agrega a la guía sus lecciones, **por
+pequeñas que sean**, y una fila al historial de su §0, el mismo día. La guía y todas las carpetas
+`docs/HANDOFF/upgrade-<versión>/` deben estar en **cada rama** que se cree: la rama del siguiente upgrade sale de la
+rama que corre en prod (hasta F4, la de la actualización anterior) y, al crearla, se comprueba que las trae.
 
 ## Lo que nunca va al repo
 

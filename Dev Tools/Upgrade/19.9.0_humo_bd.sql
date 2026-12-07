@@ -232,4 +232,6 @@ WHERE Class LIKE 'Rock.Jobs.PostV%' OR Class LIKE 'Rock.Jobs.PostUpdate%' OR [Na
 ORDER BY Id;
 
 PRINT N'';
-PRINT N'Fin. Todo lo que diga REVISAR se mira antes de dar por bueno el despliegue.';
+-- (Esta frase no lleva la palabra de alerta a propósito: Invoke-SqlDesdeWeb cuenta cada aparición y el 2026-12-07
+-- reportaba «líneas REVISAR: 1» con todo en verde.)
+PRINT N'Fin. Toda fila que no diga OK o INFO se mira antes de dar por bueno el despliegue.';
