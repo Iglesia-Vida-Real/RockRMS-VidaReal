@@ -1,8 +1,9 @@
 # Plan de actualización de producción: Rock 19.8.1 → 19.9.0 + reservas especiales
 
-**Responsable y aprobador:** Fredy Ramirez. **Estado:** **APROBADO por Fredy Ramirez el 2026-12-03.** Fase A completa
-(A6 = ir), P7 hecha y kit `kit_19.9.0_2026-12-04_P7` listo. **Ventana: lunes 2026-12-07 a las 8:30**; el
-viernes 2026-12-04 se deja hecha la fase B (§5b). Nada de la ventana se ha hecho todavía en producción.
+**Responsable y aprobador:** Fredy Ramirez. **Estado:** **HECHO EN PRODUCCIÓN el lunes 2026-12-07** (ventana 08:28–08:51,
+verificación hasta las 10:38; jobs encendidos a las 10:00). Producción corre **Rock 19.9.0** + reservas especiales con el
+kit `kit_19.9.0_2026-12-04_P7`. Resultados en §6 y §7. Pendiente: fase F (§9) y la unión con la rama de producción (F4).
+(Aprobado por Fredy Ramirez el 2026-12-03; fase A completa con A6 = ir; fase B hecha el 2026-12-04.)
 
 **Rama:** `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`. **La rama `Produccion_RockRMS_VidaReal_v19.8.1` NO se toca**
 (decisión de Fredy, 2026-12-03): es exactamente lo que corre en prod y el respaldo para volver atrás. Se une con la rama
@@ -329,7 +330,8 @@ hay que rearmar el kit: lección 18).
       El ministerio de check-in con su respaldo en papel si hubiera actividad.
 - [x] **B5. El iPad de la prueba P6 apunta otra vez a prod** (hecho por Fredy el 2026-12-04) (la app Rock Check-in quedó apuntando a la PC de
       desarrollo el 2026-12-03): si no, el check-in real del Mostrador falla.
-- [ ] **B6.** El lunes, antes de C1: confirmar que ningún kiosco de check-in esté en uso.
+- [x] **B6.** El lunes, antes de C1: confirmar que ningún kiosco de check-in esté en uso. **Hecho 2026-12-07** (Fredy:
+      ningún kiosco activo).
 - [x] **Aparte (no es parte de la ventana):** certificado de `q.vidareal.tv` (ver A, «Aparte del upgrade»). Es de
       Let's Encrypt, **gratuito**. **Revisado 2026-12-04:** sin problema, Certify lo renueva solo el 2026-12-05; se
       comprueba en R el lunes.
@@ -341,7 +343,7 @@ hay que rearmar el kit: lección 18).
 PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwroot`, sitio `Default Web Site`, pool
 `DefaultAppPool`. Respaldo de archivos: `C:\deploy-backup\upgrade-19.9.0\`.
 
-- [ ] **R. Revisión final** (justo antes): diagnóstico rápido (sin inventario) y preflight otra vez; el kit íntegro contra
+- [x] **R. Revisión final** (justo antes): diagnóstico rápido (sin inventario) y preflight otra vez; el kit íntegro contra
       su manifiesto (`distintos: 0`). **El kit es el código actual:** en la PC, `git diff --name-only <commit del kit>
       HEAD` solo debe listar documentos y herramientas (lección 18); si sale código, rearmar el kit.
       Certificado de `q.vidareal.tv` renovado por Certify el 2026-12-05 (Claude lo lee desde la PC: debe vencer en
@@ -355,14 +357,14 @@ PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwr
                      (Get-ChildItem $s -File | Get-FileHash | Select-Object @{n='N';e={Split-Path $_.Path -Leaf}}, Hash) -Property N, Hash
       ```
       Sin salida = iguales. En particular no debe estar `19.8.1_reversa_restaurar_bd.sql` (no tiene candado).
-- [ ] **C1. Mantenimiento:** copiar `app_offline-template.htm` a `app_offline.htm`; comprobar desde la PC.
-- [ ] **C2. Detener** sitio y pool.
-- [ ] **C3. Respaldo de la BD:** `19.9.0_respaldo_bd.sql` → «OK … con checksum». **Sin ese OK no se sigue.** Anotar el
+- [x] **C1. Mantenimiento:** copiar `app_offline-template.htm` a `app_offline.htm`; comprobar desde la PC.
+- [x] **C2. Detener** sitio y pool.
+- [x] **C3. Respaldo de la BD:** `19.9.0_respaldo_bd.sql` → «OK … con checksum». **Sin ese OK no se sigue.** Anotar el
       «Estado respaldado».
-- [ ] **C4. Respaldo completo de RockWeb:** `robocopy C:\inetpub\wwwroot C:\deploy-backup\upgrade-19.9.0\RockWeb /E /COPY:DAT`
+- [x] **C4. Respaldo completo de RockWeb:** `robocopy C:\inetpub\wwwroot C:\deploy-backup\upgrade-19.9.0\RockWeb /E /COPY:DAT`
       (códigos 0–7 = bien).
-- [ ] **C5. Retirar `Blocks\QREVENT\TestCybersource.ascx(.cs)`**: mover a `C:\deploy-backup\upgrade-19.9.0\retirados\`.
-- [ ] **C6. Copiar el kit encima** (`robocopy` sin `/MIR` ni `/PURGE`) y verificar contra el manifiesto: `distintos: 0`.
+- [x] **C5. Retirar `Blocks\QREVENT\TestCybersource.ascx(.cs)`**: mover a `C:\deploy-backup\upgrade-19.9.0\retirados\`.
+- [x] **C6. Copiar el kit encima** (`robocopy` sin `/MIR` ni `/PURGE`) y verificar contra el manifiesto: `distintos: 0`.
       Mismos comandos que la 19.8.1 (C6 de su CHECKLIST), con el kit que dejó B1:
   ```powershell
   robocopy "C:\upgrade-19.9.0\kit_19.9.0_2026-12-04_P7\RockWeb" "C:\inetpub\wwwroot" /E /R:1 /W:1 /NP /LOG:"C:\deploy-backup\upgrade-19.9.0\copia_kit.log"
@@ -371,7 +373,7 @@ PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwr
   "archivos: $($m.Count)  distintos: $(@($mal).Count)"; $mal | Select-Object -First 20 Ruta
   ```
       `robocopy` 0–7 = bien; debe decir `archivos: 3231  distintos: 0`.
-- [ ] **C7. `web.config`: apagar los jobs y comprobar las llaves** (criterio 9). Cambia **solo** `RunJobsInIISContext`
+- [x] **C7. `web.config`: apagar los jobs y comprobar las llaves** (criterio 9). Cambia **solo** `RunJobsInIISContext`
       (guarda antes una copia; el sitio sigue detenido, no reinicia nada):
   ```powershell
   $f = 'C:\inetpub\wwwroot\web.config'; Copy-Item $f 'C:\deploy-backup\upgrade-19.9.0\web.config.antes_C7'
@@ -382,39 +384,68 @@ PowerShell **como administrador** en el servidor web. RockWeb = `C:\inetpub\wwwr
   ```
       Debe decir `RunJobsInIISContext = False` y los mismos 4 hashes del 27-nov. (No usar *System Configuration →
       Web.Config Settings*: ese formulario reescribe además zona horaria, límites de subida, timeout y diagnósticos.)
-- [ ] **C8. Script de reservas especiales:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\QREVENT_SundayService_ReservasEspeciales.sql`
+- [x] **C8. Script de reservas especiales:** `Invoke-SqlDesdeWeb.ps1 -Archivo .\QREVENT_SundayService_ReservasEspeciales.sql`
       → verificación `1|1|1|0|1`. Si falla, el candado del script no instala el SP; anotar el error y decidir (sin él,
       el DLL funciona con una reserva por persona, como hoy).
-- [ ] **C9. Línea base** con el sitio detenido: `19.8.1_linea_base.sql` (MaxTx, MaxExc, MaxOrden).
-- [ ] **C10. Arrancar:** quitar `app_offline.htm`, iniciar pool y sitio; abrir `http://localhost/` en el servidor. Los 11
+- [x] **C9. Línea base** con el sitio detenido: `19.8.1_linea_base.sql` (MaxTx, MaxExc, MaxOrden).
+- [x] **C10. Arrancar:** quitar `app_offline.htm`, iniciar pool y sitio; abrir `http://localhost/` en el servidor. Los 11
       hotfixes corren al arrancar: **esperar; no reiniciar** mientras cargan. Si no levanta: `customErrors` oculta el
       error; verlo en `http://localhost/` desde el servidor, en `C:\inetpub\wwwroot\App_Data\Logs\`
       (`RockExceptions.csv`, `MigrationLog.csv`) y en *Visor de eventos → Aplicación* (runbook `DEPLOY_PRODUCCION.md`
       §4). Si en 30 min no levanta → **E2**.
 
+**Resultado de la ventana (lunes 2026-12-07; Fredy en el servidor, Claude revisando cada salida). Todo en verde:**
+
+| Paso | Hora | Resultado |
+|---|---|---|
+| R | antes de las 08:28 | Diagnóstico y preflight otra vez sin hallazgos; kit `archivos: 3231  distintos: 0`; herramientas del servidor = las del kit; certificado de `q.vidareal.tv` renovado por Certify (vence 2027-03-05). B6: ningún kiosco activo |
+| C1 | 08:28:39 | `app_offline.htm` puesto; mantenimiento visto desde la PC |
+| C2 | 08:32:45 | Sitio y pool detenidos |
+| C3 | terminó 08:34:38 | Respaldo de la BD **OK con checksum**, 57 s, 1961 MB. La reversa E2 solo acepta un respaldo de menos de 8 h: E2 se podía decidir hasta ~16:34 |
+| C4 | 08:38:32 | Respaldo de RockWeb: 11,192 archivos, 0 fallidos |
+| C5 | — | `TestCybersource.ascx(.cs)` movidos a `retirados\` |
+| C6 | 08:41:48 | robocopy código 3, 0 fallidos; `archivos: 3231  distintos: 0` |
+| C7 | — | `RunJobsInIISContext = False`; los 4 hashes de llaves iguales a los del 27-nov |
+| C8 | 08:47:38 | Script de reservas especiales: verificación `1|1|1|0|1` |
+| C9 | 08:48:41 | Línea base: MaxTx 3727, MaxExc 1823324, MaxOrden 112 |
+| C10 | 08:50:02 → 08:51:41 | Arrancó; primera respuesta 200 a las 08:51:41 (~1½ min); el inicio de sesión dice «Rock v19.9.0.0» |
+
 ---
 
 ## 7. Fase D — Verificación (30–45 min; con el sitio todavía en manos del equipo)
 
-- [ ] **D1. Humo:** `19.9.0_humo.ps1` (desde el servidor) y `19.9.0_humo_bd.sql` con `@Desde` = hora de C10.
-- [ ] **D2. Migraciones:** «Rock» 307 filas, última 353; core igual (774).
-- [ ] **D3. Check-in real:** iPad del Mostrador, familia de prueba, **etiqueta impresa** en la impresora real; Check-in
+- [x] **D1. Humo:** `19.9.0_humo.ps1` (desde el servidor) y `19.9.0_humo_bd.sql` con `@Desde` = hora de C10.
+- [x] **D2. Migraciones:** «Rock» 307 filas, última 353; core igual (774).
+- [x] **D3. Check-in real:** iPad del Mostrador, familia de prueba, **etiqueta impresa** en la impresora real; Check-in
       Manager abre. Recargar todos los kioscos.
-- [ ] **D4. Dar:** donación de Q1 (la teclea Fredy). Boleto con pago + FEL si hay evento de prueba.
-- [ ] **D5. Reservas:** reservar un domingo; crear o editar un especial con «Aparece en la app desde» y comprobar que
+- [x] **D4. Dar:** donación de Q1 (la teclea Fredy). Boleto con pago + FEL si hay evento de prueba.
+- [x] **D5. Reservas:** reservar un domingo; crear o editar un especial con «Aparece en la app desde» y comprobar que
       **las dos reservas conviven**; cancelar las de prueba. En «Semana normal» abrir **Editar plantilla** y
       **Cancelar** (no guardar en la ventana): debe listar los horarios de siempre con su capacidad.
-- [ ] **D6.** Wallet (un iPhone actualiza su pase), un correo y un WhatsApp de prueba, alguien de eventos abre la
+- [x] **D6.** Wallet (un iPhone actualiza su pase), un correo y un WhatsApp de prueba, alguien de eventos abre la
       administración de sus inscripciones (hotfix 352).
-- [ ] **D7.** `ExceptionLog` desde la línea base de C9: solo el ruido conocido. Comparar con la revisión A2. Ruido
+- [x] **D7.** `ExceptionLog` desde la línea base de C9: solo el ruido conocido. Comparar con la revisión A2. Ruido
       nuevo esperado: el BlockType de `TestCybersource` (páginas 850/851) sigue en la BD sin su `.ascx` después de C5 y
       da un error al cargarse; no afecta nada (su limpieza es una decisión aparte).
-- [ ] **D8. Encender los jobs** (solo si D1–D7 dieron el upgrade por bueno; si se va a E2, no hace falta: el respaldo
+- [x] **D8. Encender los jobs** (solo si D1–D7 dieron el upgrade por bueno; si se va a E2, no hace falta: el respaldo
       C4 trae el True). Mismo script de C7 con `'True'` y la copia a `web.config.antes_D8`; guardar el `web.config`
       reinicia el sitio solo: **esperar la carga**. Debe decir `RunJobsInIISContext = True` y los mismos 4 hashes. En
       *Trabajos programados* (Jobs Administration), a los pocos minutos la «Última ejecución» de los jobs frecuentes
       cambia a la hora de D8. Hasta D8 no corren correos programados ni recordatorios: los envíos directos de D6 sí
       salen; si uno queda «pendiente», sale al encender los jobs.
+
+**Resultado de la verificación (2026-12-07). El upgrade se dio por bueno y se encendieron los jobs a las 10:00:**
+
+| Paso | Resultado |
+|---|---|
+| D1 | Humo HTTP 08:54: **14/14 OK**, los 3 bundles de reservas del kit (4-dic 11:58). Humo BD 08:55: reservas todo OK (índice, SP con grupos, 0 de 82 cupos con contador distinto); jobs 95 activos, 0 corrieron (apagados). «líneas REVISAR: 1» es la frase final del propio script, no una prueba |
+| D2 | Core `202605122315282_…` con 774 filas; «Rock» 307 filas, última 353 |
+| D3 | Check-in del Mostrador con **etiqueta impresa** (Fredy). Check-in Manager carga y cambia de campus y ubicación sin error (Claude, con la sesión de Fredy) |
+| D4 | Donación de Q1 en Dar: correcta (Fredy) |
+| D5 | Plantilla de Punto Ilumina Z.10: los 6 horarios de siempre con capacidad 900, sin «Mega Sport Camp» (Cancelar, sin guardar). Reserva del domingo 13-dic + reserva de Navidad 13:00 del 24-dic **conviven** en la misma cuenta, cada una con su QR; contadores suben (10→11, 0→1) y bajan al cancelar. Para probarlo se puso Navidad 13:00 «En la app desde hoy» y se regresó al **18-dic** (verificado: los 4 de Navidad con 0 de 900 y «desde el 18 de diciembre») |
+| D6 | WhatsApp, correo y administración de inscripciones de eventos: bien (Fredy). **Wallet: pendiente de probar con un iPhone** (no crítico) |
+| D7 | Solo ruido conocido, 0 errores de reservas. Nuevo respecto del arranque: «Nullable object must have a value» en `FinancialPaymentDetail.PostSave` (core, **ya pasaba antes**: 171 en la revisión A2, ~17/día) y un «Invalid viewstate» en listas de comunicación (página abierta antes del reinicio) |
+| D8 | `RunJobsInIISContext = True`, los mismos 4 hashes. Jobs corriendo desde las 10:00–10:01. Humo BD 10:38: `95|17|0|1|OK` (17 corrieron, 0 con error; el aviso es «Update Persisted DataViews», que falla desde el 26-ago). Errores de jobs con la misma frecuencia que antes del upgrade (revisión A2): una vista de datos con SQL apunta a una BD `Rock` fuera de línea (~2,900/día) y una integración llama a un servidor de pruebas de Odoo que ya no existe (~860/día). Los dos son pendientes aparte (§9) |
 
 Si algo **crítico** (check-in, pagos, inicio de sesión) falla y no se arregla en 30 min → **E2**. Si solo fallan las
 reservas nuevas → **E1**.
@@ -454,13 +485,28 @@ reservas nuevas → **E1**.
 
 ## 9. Fase F — Después
 
-- [ ] F1. Fredy pone «Aparece en la app desde» a los 4 servicios de Navidad (Configuración Domingos → Servicios
-      especiales → Editar).
+- [x] F1. Fredy pone «Aparece en la app desde» a los 4 servicios de Navidad (Configuración Domingos → Servicios
+      especiales → Editar). **Visto 2026-12-07 (Claude):** los 4 de Navidad del 24-dic (13:00, 15:00, 17:00 y 19:00)
+      dicen «En la app desde el viernes, 18 de diciembre», 0 de 900 reservados. El 18-dic comprobar que aparecen en la
+      app y que una persona con reserva del domingo 20 puede reservar también Navidad.
+- [ ] F1b. **Pendientes que salieron en la ventana (no son del upgrade; ya pasaban antes):**
+  - Wallet: probar con un iPhone que el pase se actualiza (lo único de D6 que quedó sin probar).
+  - Job «Update Persisted DataViews»: una vista de datos con SQL apunta a una BD `Rock` que está fuera de línea; falla
+    desde el 2026-08-26 y deja ~2,900 errores al día. Corregir o desactivar el persistido de esa vista.
+  - Una integración llama a un servidor de **pruebas** de Odoo que ya no existe (~860 errores al día). Buscar qué
+    workflow, job o atributo guarda esa dirección y apuntarlo a la de producción o quitarlo.
+  - Workflow «Compromiso de Membresía»: la acción «Actualizar Connection Status a Miembro» falla porque el atributo
+    que indica la persona no es válido o no es de tipo Persona. Revisar la configuración del workflow.
+  - «Nullable object must have a value» en `FinancialPaymentDetail.PostSave` (core de Rock, transacciones sin lote):
+    el pago se guarda; solo falta la línea de historial del lote. Ver si la 19.10 lo corrige antes de parchear.
 - [ ] F2. Primera semana: `ExceptionLog` a diario y la revisión A2 otra vez al domingo siguiente para comparar.
 - [ ] F3. Revisar en prod el horario «Domingo 7:00 h» (en la copia local repite todos los días; desde el 2026-12-03 la
       plantilla igual crea solo el domingo y lo avisa). Luego **Editar plantilla**: comprobar que **no** aparezca «Mega
       Sport Camp» (A7; si aparece, quitarlo: es del check-in de VidAventura, no de reservas), revisar capacidades y
       **Guardar plantilla**.
+      **Visto 2026-12-07 (D5, sin guardar):** la plantilla de Punto Ilumina Z.10 lista sábado 19:00 y domingo 7:00, 9:00,
+      11:00, 13:00 y 18:00, capacidad 900, sin «Mega Sport Camp». Aún dice «Esta sede aún no tiene su plantilla
+      guardada»: falta revisar y guardar sede por sede.
 - [ ] F3b. **Trabajo nocturno de cupos** (después de F3: sin plantilla guardada el trabajo no crea nada). Ya viene dentro
       de `Rock.Blocks.dll`; no lleva script ni archivos aparte. Requisito: P3b hecho en local.
   1. Administración → Trabajos programados (Admin Tools → System Settings → Jobs Administration) → agregar uno nuevo:
