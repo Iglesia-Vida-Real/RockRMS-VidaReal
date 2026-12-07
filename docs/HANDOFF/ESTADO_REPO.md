@@ -1,12 +1,23 @@
-# Estado del repositorio al 2026-10-15
+# Estado del repositorio al 2026-10-15 (con actualizaciones fechadas; la más reciente arriba)
 
 > **Actualización 2026-12-07 — producción corre Rock 19.9.0.** En la ventana del lunes 2026-12-07 (Fredy Ramirez,
 > 08:28–08:51; verificación hasta las 10:38) se desplegó el kit `kit_19.9.0_2026-12-04_P7`, armado desde `55439dcdcf`
 > de la rama **`Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`**, + el script de reservas especiales. Resultados en
-> `upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md` §6 y §7. **Desde ese día, lo que corre en prod sale de la rama de la
-> actualización**, no de `Produccion_RockRMS_VidaReal_v19.8.1`: esa rama sigue sin tocarse hasta el paso F4 (unirlas,
-> con aprobación de Fredy). Volver a la 19.8.1 ya no es solo cambiar archivos: la BD tiene los hotfixes 297–307 y el
-> procedimiento nuevo de reservas (ver §8 del plan).
+> `upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md` §6 y §7. Volver a la 19.8.1 ya no es solo cambiar archivos: la BD
+> tiene los hotfixes 297–307 y el procedimiento nuevo de reservas (ver §8 del plan).
+>
+> **2026-12-07 (tarde) — paso F4: rama de producción nueva `Produccion_RockRMS_VidaReal_v19.9.0`** (decisión de Fredy
+> Ramirez: una rama de producción por versión, en vez de adelantar la de la 19.8.1). Se creó desde la rama de la
+> actualización (avance directo: la de la 19.8.1 es ancestro, sin merge ni conflictos) y lleva el tag
+> **`vidareal-prod-20261207`**. Su código es el del kit (`55439dcdcf`); lo posterior son solo documentos y la frase
+> final de `19.9.0_humo_bd.sql`. Trae todo lo necesario para empezar el siguiente upgrade: `GUIA_PROXIMO_UPGRADE.md`
+> con el historial (§0), `upgrade-19.8.1/`, `upgrade-19.9.0/` y `Dev Tools/Upgrade/`.
+> - **Rama de producción vigente: `Produccion_RockRMS_VidaReal_v19.9.0`. No se toca** (es el respaldo de lo que corre).
+> - `Produccion_RockRMS_VidaReal_v19.8.1` y `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0` quedan como historia,
+>   sin cambios (no se borran).
+> - Siguiente upgrade: `Actualizacion_RockRMS_VidaReal_v19.9.0_a_v<nueva>` desde `Produccion_RockRMS_VidaReal_v19.9.0`.
+> - Rama por defecto en GitHub: la cambia Fredy en *Settings → General → Default branch* (ver el bloque de abajo del
+>   2026-11-30). Anotar aquí cuando esté hecho.
 
 > **Actualización 2026-11-27 — producción corre Rock 19.8.1.** Desde la ventana del 2026-11-27 (Fredy Ramirez), lo
 > desplegado en prod sale de la rama **`Produccion_RockRMS_VidaReal_v19.8.1`** (kit `c190618011` + ajustes de la noche

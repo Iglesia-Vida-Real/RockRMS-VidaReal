@@ -2,12 +2,13 @@
 
 **Responsable y aprobador:** Fredy Ramirez. **Estado:** **HECHO EN PRODUCCIÓN el lunes 2026-12-07** (ventana 08:28–08:51,
 verificación hasta las 10:38; jobs encendidos a las 10:00). Producción corre **Rock 19.9.0** + reservas especiales con el
-kit `kit_19.9.0_2026-12-04_P7`. Resultados en §6 y §7. Pendiente: fase F (§9) y la unión con la rama de producción (F4).
+kit `kit_19.9.0_2026-12-04_P7`. Resultados en §6 y §7. F4 hecho el mismo día: rama de producción nueva
+**`Produccion_RockRMS_VidaReal_v19.9.0`** (tag `vidareal-prod-20261207`). Pendiente: el resto de la fase F (§9).
 (Aprobado por Fredy Ramirez el 2026-12-03; fase A completa con A6 = ir; fase B hecha el 2026-12-04.)
 
 **Rama:** `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`. **La rama `Produccion_RockRMS_VidaReal_v19.8.1` NO se toca**
-(decisión de Fredy, 2026-12-03): es exactamente lo que corre en prod y el respaldo para volver atrás. Se une con la rama
-de la actualización solo después de una ventana exitosa y con su aprobación (paso F4).
+(decisión de Fredy, 2026-12-03): era exactamente lo que corría en prod y el respaldo para volver atrás. Después de la
+ventana exitosa, con su aprobación, la rama de la actualización pasó a ser la rama de producción de la 19.9.0 (F4).
 
 **Forma de trabajo (igual que el 27-nov):** Fredy ejecuta en los servidores; Claude prepara, revisa cada salida y dice si se
 sigue. Nunca se pasan contraseñas, llaves ni `web.config`. Las salidas con nombres o rutas de servidores no van al repo.
@@ -532,12 +533,17 @@ reservas nuevas → **E1**.
   - **Volver atrás:** desactivar el trabajo. Los cupos que creó se quedan; los que no tengan reservas se pueden
     desactivar desde la lista de la pantalla. Si se regresa a un `Rock.Blocks.dll` anterior (E2 o un despliegue de
     reversa), desactivar o borrar el trabajo antes: ese DLL no trae la clase.
-- [ ] F4. Con aprobación de Fredy: unir la rama de la actualización a `Produccion_RockRMS_VidaReal_v19.8.1` (o crear la
+- [x] F4. Con aprobación de Fredy: unir la rama de la actualización a `Produccion_RockRMS_VidaReal_v19.8.1` (o crear la
       rama de producción de la 19.9.0 con el nombre que él elija) y el tag `vidareal-prod-<fecha>`. Registrar en
       `ESTADO_REPO.md`. Comprobar que la rama resultante trae `GUIA_PROXIMO_UPGRADE.md` con el historial completo
       (§0) y las carpetas `upgrade-19.8.1/` y `upgrade-19.9.0/` (regla de Fredy del 2026-12-07: las notas de todos los
       upgrades van en cada rama).
-- [x] **Lecciones de esta ventana** en `../GUIA_PROXIMO_UPGRADE.md` (§0 historial, §1b tiempos reales, lecciones 53–80,
+      **Hecho 2026-12-07 (tarde). Fredy eligió rama nueva:** `Produccion_RockRMS_VidaReal_v19.9.0` desde la rama de la
+      actualización (la de la 19.8.1 es ancestro: avance directo, sin merge) + tag `vidareal-prod-20261207`. Antes se
+      comprobó que desde el commit del kit (`55439dcdcf`) solo cambiaron documentos y la frase final de
+      `19.9.0_humo_bd.sql`. Las ramas de la 19.8.1 y de la actualización quedan sin cambios, como historia. Falta que
+      Fredy la ponga como rama por defecto en GitHub (*Settings → General → Default branch*).
+- [x] **Lecciones de esta ventana** en `../GUIA_PROXIMO_UPGRADE.md` (§0 historial, §1b tiempos reales, lecciones 53–81,
       herramientas de la 19.9.0 en §3, checklist §5 y pendientes §6). Hecho el 2026-12-07.
 - [ ] F5. Después de 2–4 semanas sin problemas: borrar el `.bak` y el respaldo de archivos de la 19.9.0 (y los de la
       19.8.1 que siguen pendientes desde el 27-nov).

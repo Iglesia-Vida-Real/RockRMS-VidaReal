@@ -3,14 +3,19 @@
 ## 0. Historial de upgrades (leer completo antes de empezar el siguiente)
 
 **Regla (Fredy Ramirez, 2026-12-07):** cada upgrade deja aquí sus notas, **por pequeñas que sean**, y esta guía con
-todas las carpetas `docs/HANDOFF/upgrade-<versión>/` viaja en **cada rama** que se cree. La rama del siguiente upgrade
-se crea desde la rama **que corre en prod** (hasta el paso F4 de un upgrade, esa es la rama de la actualización, no la
-de producción); al crearla, comprobar que trae todas las filas de esta tabla y sus carpetas.
+todas las carpetas `docs/HANDOFF/upgrade-<versión>/` viaja en **cada rama** que se cree.
 
-| Upgrade | Fecha en prod | Rama | Documentos | Resultado |
+**Ramas (Fredy Ramirez, 2026-12-07): una rama de producción por versión.** El siguiente upgrade empieza así:
+1. Crear `Actualizacion_RockRMS_VidaReal_v<actual>_a_v<nueva>` desde la **rama de producción vigente** (hoy
+   `Produccion_RockRMS_VidaReal_v19.9.0`) y comprobar que trae esta guía con todas las filas de la tabla y sus carpetas.
+2. Trabajar, probar y desplegar desde esa rama (la de producción no se toca: es el respaldo de lo que corre).
+3. Con la ventana terminada y aprobada (paso F4 del plan): crear `Produccion_RockRMS_VidaReal_v<nueva>` desde la rama de
+   la actualización, tag `vidareal-prod-<fecha>`, ponerla como rama por defecto en GitHub y agregar su fila aquí.
+
+| Upgrade | Fecha en prod | Rama de la actualización → rama de producción | Documentos | Resultado |
 |---|---|---|---|---|
-| 18.1 → 19.8.1 | 2026-11-27, 21:52–23:38 | `Produccion_RockRMS_VidaReal_v19.8.1` | [`UPGRADE_19.8.1.md`](UPGRADE_19.8.1.md), [`PLAN_PRUEBAS_19.8.1.md`](PLAN_PRUEBAS_19.8.1.md), [`upgrade-19.8.1/`](upgrade-19.8.1/) | Bien; detalle en la CHECKLIST § «Resultado de la ventana» |
-| 19.8.1 → 19.9.0 (+ reservas especiales) | 2026-12-07, 08:28–08:51 (verificación hasta las 10:38) | `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0` | [`upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md`](upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md) (plan + resultado de cada paso), [`upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`](upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md) | Bien; todo en verde. §1b y lecciones 53–80 |
+| 18.1 → 19.8.1 | 2026-11-27, 21:52–23:38 | (sobre `hotfix-18.1`) → `Produccion_RockRMS_VidaReal_v19.8.1`, tag `vidareal-prod-20261127` | [`UPGRADE_19.8.1.md`](UPGRADE_19.8.1.md), [`PLAN_PRUEBAS_19.8.1.md`](PLAN_PRUEBAS_19.8.1.md), [`upgrade-19.8.1/`](upgrade-19.8.1/) | Bien; detalle en la CHECKLIST § «Resultado de la ventana» |
+| 19.8.1 → 19.9.0 (+ reservas especiales) | 2026-12-07, 08:28–08:51 (verificación hasta las 10:38) | `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0` → **`Produccion_RockRMS_VidaReal_v19.9.0`**, tag `vidareal-prod-20261207` | [`upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md`](upgrade-19.9.0/PLAN_ACTUALIZACION_19.9.0.md) (plan + resultado de cada paso), [`upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`](upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md) | Bien; todo en verde. §1b y lecciones 53–81 |
 
 Escrita el 2026-11-25, con la fase A de producción completa y el upgrade a 19.8.1 listo para su ventana. Ampliada el
 2026-12-07 con el upgrade a 19.9.0.
@@ -403,9 +408,16 @@ Cada punto: qué falló → cómo se resolvió. Resultados de las pruebas en `up
 
 **Repositorio y comunicación**
 
-77. **Después de la ventana, prod corre la rama de la actualización**, no la de producción, hasta el paso F4 (unirlas
-    con aprobación). Anotarlo el mismo día en `CLAUDE.md` y `ESTADO_REPO.md`; la rama del siguiente upgrade se crea
-    desde la que corre en prod (§0).
+77. **Después de la ventana, prod corre la rama de la actualización** hasta el paso F4. En la 19.9.0, F4 se hizo el
+    mismo día por la tarde: Fredy eligió **una rama de producción nueva por versión**
+    (`Produccion_RockRMS_VidaReal_v19.9.0` desde la rama de la actualización, avance directo sin merge porque la de la
+    19.8.1 era ancestro) en vez de adelantar la de la 19.8.1, que habría quedado con un nombre engañoso. Antes de
+    crearla: comprobar `git merge-base --is-ancestor <prod vieja> <rama de la actualización>` y que desde el commit del
+    kit solo cambiaron documentos (`git diff --stat <kit> HEAD`). Después: tag, rama por defecto en GitHub (Fredy, en
+    *Settings*), y cambiar el nombre de la rama en `CLAUDE.md`, `ONBOARDING.md`, `ESTADO_REPO.md`,
+    `GUIA_COLABORADORES.md`, `SETUP_DESARROLLO.md`, `CHANGES.md`, `.claude/PROJECT_CONTEXT.md`,
+    `.claude/CONTEXT_INDEX.md` y `Dev Tools/Upgrade/README.md` (`git grep -c Produccion_RockRMS_VidaReal_v` los lista;
+    las menciones en documentos de upgrades pasados son historia y se dejan).
 78. **Todo en español, con palabras sencillas.** Una respuesta en inglés a media ventana obligó a parar y revisar
     (Fredy: «te pasaste a inglés y no entiendo nada»). Los mensajes de error de Rock se citan como salen, pero la
     explicación va en español.
@@ -413,6 +425,10 @@ Cada punto: qué falló → cómo se resolvió. Resultados de las pruebas en `up
     adelantó sin ver la salida del anterior. Cada commit y cada `push` llevan el OK de Fredy.
 80. **Las notas se escriben el mismo día** (resultado y hora de cada paso en el plan, lecciones aquí). Lo que no se
     anota se olvida para la siguiente versión (pasó con tres revisiones de la 19.8.1; lección 52).
+81. **Las herramientas llevan la versión en el nombre (`19.9.0_*.sql`)**: para el siguiente upgrade se copian con el
+    nombre nuevo y se actualizan sus valores esperados (§3); no se editan las de una versión ya desplegada, salvo
+    correcciones que se anotan (como la frase final de `19.9.0_humo_bd.sql`, lección 67). `New-KitUpgrade.ps1` solo
+    acepta las versiones de su `ValidateSet`: agregar la nueva.
 
 ---
 
@@ -422,7 +438,7 @@ Cada punto: qué falló → cómo se resolvió. Resultados de las pruebas en `up
    nueva trae todas las carpetas `docs/HANDOFF/upgrade-*/`.
 1. Pedir **antes de empezar** los accesos que faltan (VM SQL, Azure) — ver §2.
 2. Copia de la BD de prod a local, **aislada**; tag `vidareal-prod-<fecha>` del estado de prod.
-3. Rama `Actualizacion_RockRMS_VidaReal_v<actual>_a_v<nueva>` **desde la rama que corre en prod** (§0) + la versión
+3. Rama `Actualizacion_RockRMS_VidaReal_v<actual>_a_v<nueva>` **desde la rama de producción vigente** (§0) + la versión
    nueva (merge o Rock limpio, según `CAMBIOS_VS_UPSTREAM.md`); refrescar las `Dependencies\Rock*.dll` de los 3 plugins
    (lección 52); build; arranque.
 4. Pruebas locales (base: `upgrade-19.9.0/PRUEBAS_LOCALES_19.9.0.md`; para un salto mayor, también
@@ -436,18 +452,17 @@ Cada punto: qué falló → cómo se resolvió. Resultados de las pruebas en `up
    prod, certificados. Hora de la ventana con el calendario de check-in (lección 53).
 9. Ventana R, C, D con el plan, una salida a la vez; jobs apagados hasta D8.
 10. El mismo día: resultado y hora de cada paso en el plan; lecciones nuevas en esta guía (§4) y fila en la tabla del
-    §0; `CLAUDE.md` y `ESTADO_REPO.md`; resultados al paquete de handoff. Unir la rama del upgrade a la de prod en un
-    paso aparte y aprobado (F4).
+    §0; `CLAUDE.md` y `ESTADO_REPO.md`; resultados al paquete de handoff. Con aprobación (F4): rama
+    `Produccion_RockRMS_VidaReal_v<nueva>` desde la de la actualización, tag y rama por defecto (lección 77).
 
 ---
 
 ## 6. Pendientes que conviene resolver antes del próximo upgrade
 
-- **Rama de producción en GitHub:** desde el 2026-12-07 prod corre `Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`
-  (kit de `55439dcdcf`); `Produccion_RockRMS_VidaReal_v19.8.1` (tag `vidareal-prod-20261127`) sigue en la 19.8.1 hasta
-  el paso F4 del plan 19.9.0 (unirlas y su tag, con aprobación de Fredy). Es la rama por defecto en GitHub desde el
-  2026-11-30. El repo sigue **público**: GitHub no deja hacer privado un fork de más de 1 GB sin pedirlo a soporte (ver
-  `ESTADO_REPO.md`).
+- **Rama de producción en GitHub:** `Produccion_RockRMS_VidaReal_v19.9.0` (tag `vidareal-prod-20261207`) desde el
+  2026-12-07; las de la 19.8.1 y de la actualización quedan como historia. Falta que Fredy la ponga como rama por
+  defecto en GitHub (*Settings → General → Default branch*; hasta entonces sigue la de la 19.8.1). El repo sigue
+  **público**: GitHub no deja hacer privado un fork de más de 1 GB sin pedirlo a soporte (ver `ESTADO_REPO.md`).
 - **Pendientes que dejó la ventana de la 19.9.0** (ya pasaban antes; PLAN 19.9.0 F1b): la vista de datos con SQL a una
   BD fuera de línea, la integración que llama a un servidor de pruebas de Odoo, el workflow «Compromiso de Membresía»
   (atributo de persona inválido), Wallet sin probar con iPhone. Los dos primeros llenan el registro de errores (~3,700
