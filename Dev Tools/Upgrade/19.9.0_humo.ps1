@@ -10,7 +10,7 @@
 
     Qué se puede saber sin iniciar sesión:
       - Páginas públicas (login, Dar): deben responder 200 sin la página de error.
-      - Páginas protegidas (reservas 860, configuración 862, escáner 863, Wallet 993, QR 1038/1040/1041, check-in):
+      - Páginas protegidas (reservas 860 y 1100, configuración 862, escáner 863, Wallet 993, QR 1038/1040/1041, check-in):
         Rock redirige al login. Eso prueba que el sitio arrancó, que la página existe (si no, 404) y que el layout
         compila; NO prueba el bloque. Los bloques se revisan a mano con sesión (ver la checklist del upgrade).
       - api/vidareal/wallet/v1/log solo acepta POST (y un POST escribe en ExceptionLog): se pide con GET y se
@@ -97,6 +97,7 @@ $marcadoresError = @(
 $pruebas = @(
     @{ Nombre = 'Login (página 3)';                      Ruta = 'page/3';    Tipo = 'Publica';   Version = $true }
     @{ Nombre = 'Reservas — app (860)';                  Ruta = 'page/860';  Tipo = 'Protegida' }
+    @{ Nombre = 'Reservas — servicios especiales (1100)'; Ruta = 'page/1100'; Tipo = 'Protegida' }
     @{ Nombre = 'Reservas — Configuración Domingos (862)'; Ruta = 'page/862'; Tipo = 'Protegida' }
     @{ Nombre = 'Reservas — escáner de la puerta (863)'; Ruta = 'page/863';  Tipo = 'Protegida' }
     @{ Nombre = 'Check-in (checkin)';                    Ruta = 'checkin';   Tipo = 'Protegida' }

@@ -129,6 +129,27 @@ Si algo de B3–B6 falla y no se entiende en 5 minutos: **Reversa** (abajo).
 - A mano, si el script no pudiera: copiar los 4 archivos de `C:\deploy-backup\reservas-paginas-2026-12\` a
   `C:\inetpub\wwwroot\` (misma estructura, DLL al final) y comprobar los hashes del P7 de la tabla de arriba.
 
-## Resultado
+## Resultado (2026-12-09, miércoles; Fredy ejecutó, Claude revisó cada salida)
 
-*(pendiente: se llena después de la ventana)*
+| Paso | Hora | Resultado |
+|---|---|---|
+| Copiar el kit al servidor | 14:34 | `C:\upgrade-reservas-paginas\kit_reservas_paginas_2026-12-09\` por `\\tsclient`; 9 archivos, tamaños iguales a los del kit |
+| A1 Revisar | 14:36 | ✅ kit íntegro, `Rock.dll`/`ViewModels`/`Rest` = P7, estado ANTES, sitio 200, bundle `48FB15CD2887` |
+| A2 Foto | 14:37 | ✅ bloque solo en la 860 (sin valor = Todos), sin `ReservationMode`, 0 errores. **Hallazgo: 99 reservas activas de Navidad (jueves 24-dic)**; el plan decía 0 (dato del 7-dic) |
+| B3 Aplicar | 14:41:06–14:42 | ✅ respaldo de los 4 en `C:\deploy-backup\reservas-paginas-2026-12\`, copia 14:41:07, **sitio de vuelta en 88 s** con el bundle `D8BA16432F20` |
+| B4 Humo | 14:43 | ✅ 14/14 OK; bundle de la app de reservas con fecha 2026-12-09 14:06 |
+| B5 Foto | 14:43 | ✅ `ReservationMode` creado (Id 12099, `All`) a las 14:42:56; reservas iguales; 0 errores. Block bajó 1434 → 1433 con el mismo último Id: ver abajo |
+| Diagnóstico | 14:47 | `reservas_paginas_bloque_faltante.sql`: los bloques los quitaba otra persona que editaba en Admin las páginas del sitio web (1089 «Cursos», 1090 «Quiénes somos», 1091 «Contáctanos», bajo la 1076) a las 14:38–14:44. Ningún job borró nada; Rock no audita (`EnableAuditing` = false) |
+| B6 A mano | 14:55–15:03 | ✅ 860 (todos los horarios, incluida Navidad), 862 (tres pestañas), 863 («Sin horario activo», próximo sábado 19:00), Dar 962, Wallet 993 |
+| C1 Copiar la 860 | 15:07–15:09 | ✅ página **1100** «Registro Servicios Especiales App» (sin páginas hijas), bloque **2278** |
+| C2 Ajuste del bloque 2278 | 15:12 | ✅ «Solo servicios especiales», flujo EmailReserva |
+| C3 Probar la 1100 | 15:14 | ✅ solo los 4 servicios de Navidad; Fredy reservó, vio su QR y canceló desde la 1100 |
+| C5 860 → «Solo domingos» (bloque 1600) | 15:22 | ✅ la 860 muestra solo sábado 12 y domingo 13 |
+| C6 Foto final | 15:23 | ✅ Page 1099 → 1100, Block +1 (2278), Auth +2 (las mismas 2 reglas que la 860), PageRoute igual; 860 = `Sunday`, 1100 = `Special`, mismo flujo; 99 reservas de Navidad activas intactas; 0 errores del bloque |
+
+**Pendiente:** C4, la entrada de la app hacia `/page/1100` (Fredy). Hasta que esté, las 99 personas con reserva de
+Navidad no la ven en la 860; su QR del correo y el escáner siguen sirviendo.
+
+**Ruido ajeno en `ExceptionLog` (ya estaba antes):** la vista persistida «WALLTER SQL LIMITADo» falla cada minuto
+(consulta una BD `Rock` fuera de línea): ~150 errores en 20 min. También avisos viejos de «Calculate Metrics» y del flujo
+«Compromiso de Membresía». No son de este despliegue.

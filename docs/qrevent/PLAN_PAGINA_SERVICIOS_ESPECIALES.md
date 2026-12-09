@@ -156,3 +156,16 @@ Sitio `localhost:6229` con `Rock19Test` (aislada). Nada en prod ni en GitHub.
 **Datos de prueba que quedan en `Rock19Test`:** página 1082, los dos especiales de prueba (11 y 12-dic) y las dos
 reservas de prueba (códigos de la cuenta de Fredy). Se quitan después de la revisión con Fredy: desactivar los
 especiales desde la 862 (cancelando antes las reservas) y borrar la página 1082 desde Admin.
+
+## 8. Resultado en producción (2026-12-09)
+
+Desplegado el mismo día con el kit y el guion de
+[`Dev Tools/Deploy/ReservasPaginas_2026-12/README.md`](../../Dev%20Tools/Deploy/ReservasPaginas_2026-12/README.md)
+(tabla con cada paso y su hora). Resumen:
+
+- 14:41 se copiaron los 4 archivos; el sitio volvió en 88 s. Humo 14/14; 0 errores del bloque.
+- Página nueva en prod: **1100** «Registro Servicios Especiales App» (bloque 2278, «Solo servicios especiales»). La 860
+  (bloque 1600) quedó en «Solo domingos» a las 15:22. Fredy probó en la 1100 reservar, ver el QR y cancelar.
+- **Diferencia con este plan:** ya había **99 reservas activas de Navidad** (jueves 24-dic). Siguen intactas; desde que
+  la 860 está en «Solo domingos» se ven en la 1100. **Falta la entrada de la app hacia `/page/1100`** (Fredy).
+- `19.9.0_humo.ps1` ya incluye la 1100.

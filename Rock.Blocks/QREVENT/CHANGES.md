@@ -1410,3 +1410,8 @@ en su propia página. Reemplaza a lo de arriba («Tus reservas» con todas y `fr
 Comprobado en local con una reserva del viernes y una del domingo: la 860 muestra solo la del domingo y la 1082 solo la
 del viernes; `GetActiveReservation` de cada página devuelve solo la suya; `CancelReservation` cruzado (1082 → domingo,
 860 → viernes) → `-6` y las dos siguen con `Status = 1`. 179/179; `vue-tsc` sin errores.
+
+**En producción desde el 2026-12-09 (14:41).** Kit, guion y resultado en
+`Dev Tools/Deploy/ReservasPaginas_2026-12/README.md`. Prod: la 860 (bloque 1600) en «Solo domingos» y la página nueva
+**1100** «Registro Servicios Especiales App» (bloque 2278) en «Solo servicios especiales». Falta la entrada de la app
+hacia la 1100.

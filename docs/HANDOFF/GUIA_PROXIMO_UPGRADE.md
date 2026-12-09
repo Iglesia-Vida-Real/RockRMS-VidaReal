@@ -430,6 +430,35 @@ Cada punto: qué falló → cómo se resolvió. Resultados de las pruebas en `up
     correcciones que se anotan (como la frase final de `19.9.0_humo_bd.sql`, lección 67). `New-KitUpgrade.ps1` solo
     acepta las versiones de su `ValidateSet`: agregar la nueva.
 
+### Del despliegue de la página de servicios especiales (2026-12-09)
+
+No fue un upgrade sino un despliegue sobre la 19.9.0 (solo `Rock.Blocks.dll` + un bundle). Kit, guion y resultado:
+[`Dev Tools/Deploy/ReservasPaginas_2026-12/README.md`](../../Dev%20Tools/Deploy/ReservasPaginas_2026-12/README.md).
+Sirve como plantilla para cualquier despliegue chico entre upgrades.
+
+82. **Un script de despliegue con hashes esperados vale la pena aun para 4 archivos.** `Desplegar-ReservasPaginas.ps1`
+    (Revisar / Aplicar / Verificar / Reversa) comprueba que prod es exactamente lo del kit anterior (P7) antes de
+    copiar, respalda sin pisar un respaldo ajeno, copia el DLL al final y espera a que el sitio entregue el bundle
+    nuevo. Se probó antes en local contra una copia del P7, incluidos los casos de error (con un DLL bloqueado a mitad de
+    copia la primera versión no restauraba bien: se corrigió antes de ir a prod). En prod: 0 sorpresas, sitio de vuelta
+    en 88 s.
+83. **Los datos del plan se vuelven a mirar el día del despliegue.** El plan decía «0 reservas de Navidad» (dato del
+    7-dic); la foto de la BD antes de empezar mostró 99. Cambió el orden: la 860 pasa a «Solo domingos» solo con la
+    entrada de la app lista. Correr la foto de solo lectura **antes** de tocar nada.
+84. **Una foto de la BD puede cambiar por otra persona trabajando en Admin.** Entre dos fotos bajaron los bloques sin que
+    nadie del despliegue los tocara: alguien editaba páginas del sitio web. Rock no audita (`EnableAuditing` = false), así
+    que un borrado no deja rastro; se encontró por `ModifiedDateTime` de las páginas y por las reglas de seguridad
+    huérfanas (`reservas_paginas_bloque_faltante.sql`). Antes de una ventana, avisar al equipo que no edite en Admin.
+85. **Copiar resultados del servidor a la PC por `\\tsclient`** (carpeta en el Escritorio de esta PC) es más rápido y
+    seguro de revisar que las capturas: Claude lee el `.txt` completo. Copiar el kit al servidor por el mismo camino.
+86. **«Copiar Página» de Rock trae marcada «Incluir Páginas Hijas»**: desmarcarla. La copia queda como «<nombre> - Copia»
+    con el mismo padre, diseño, bloque (Id nuevo, mismos ajustes) y seguridad; el «Título del Navegador» no cambia solo.
+    Antes de guardar los ajustes de un bloque, confirmar el **Id** en el título de «Propiedades del bloque» (1600 = 860,
+    2278 = 1100): los dos bloques se llaman igual.
+87. **El `ExceptionLog` de prod tiene ruido de cada minuto** (vista persistida «WALLTER SQL LIMITADo» contra una BD
+    `Rock` fuera de línea): al revisar errores después de un despliegue, filtrar por el módulo tocado (la foto lo hace
+    con `SundayServiceRegistration`). Pendiente arreglar esa vista (§6).
+
 ---
 
 ## 5. Checklist corta para el próximo upgrade
