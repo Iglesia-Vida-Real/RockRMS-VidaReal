@@ -88,6 +88,11 @@ Opciones que se consideraron:
 
 Nada de SQL, nada de `web.config`, nada en la 862 ni en la 863.
 
+**Kit y guion de la ventana:** [`Dev Tools/Deploy/ReservasPaginas_2026-12/README.md`](../../Dev%20Tools/Deploy/ReservasPaginas_2026-12/README.md)
+(script `Desplegar-ReservasPaginas.ps1` con Revisar / Aplicar / Verificar / Reversa, foto SQL de solo lectura, hashes del
+P7 y del kit). Verificado el 2026-12-09: `Rock.dll`, `Rock.ViewModels.dll` y `Rock.Rest.dll` son idénticos a los del P7,
+así que solo se copian los 4 archivos del bloque.
+
 **Configuración en Rock** (después, sin reiniciar nada, en este orden):
 
 1. Crear la página nueva **copiando la 860**: Admin → CMS → Páginas → «Registro Domingos App» → «Copiar Página» (sin
