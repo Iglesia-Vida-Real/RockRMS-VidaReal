@@ -146,9 +146,7 @@ Si algo de B3–B6 falla y no se entiende en 5 minutos: **Reversa** (abajo).
 | C3 Probar la 1100 | 15:14 | ✅ solo los 4 servicios de Navidad; Fredy reservó, vio su QR y canceló desde la 1100 |
 | C5 860 → «Solo domingos» (bloque 1600) | 15:22 | ✅ la 860 muestra solo sábado 12 y domingo 13 |
 | C6 Foto final | 15:23 | ✅ Page 1099 → 1100, Block +1 (2278), Auth +2 (las mismas 2 reglas que la 860), PageRoute igual; 860 = `Sunday`, 1100 = `Special`, mismo flujo; 99 reservas de Navidad activas intactas; 0 errores del bloque |
-
-**Pendiente:** C4, la entrada de la app hacia `/page/1100` (Fredy). Hasta que esté, las 99 personas con reserva de
-Navidad no la ven en la 860; su QR del correo y el escáner siguen sirviendo.
+| C4 Entrada de la app hacia `/page/1100` | tarde | ✅ Fredy la agregó en la app después de la C5 |
 
 **Ruido ajeno en `ExceptionLog` (ya estaba antes):** la vista persistida «WALLTER SQL LIMITADo» falla cada minuto
 (consulta una BD `Rock` fuera de línea): ~150 errores en 20 min. También avisos viejos de «Calculate Metrics» y del flujo

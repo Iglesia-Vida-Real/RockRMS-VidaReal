@@ -1413,5 +1413,5 @@ del viernes; `GetActiveReservation` de cada página devuelve solo la suya; `Canc
 
 **En producción desde el 2026-12-09 (14:41).** Kit, guion y resultado en
 `Dev Tools/Deploy/ReservasPaginas_2026-12/README.md`. Prod: la 860 (bloque 1600) en «Solo domingos» y la página nueva
-**1100** «Registro Servicios Especiales App» (bloque 2278) en «Solo servicios especiales». Falta la entrada de la app
-hacia la 1100.
+**1100** «Registro Servicios Especiales App» (bloque 2278) en «Solo servicios especiales». La entrada de la app
+hacia la 1100 la agregó Fredy el mismo día.

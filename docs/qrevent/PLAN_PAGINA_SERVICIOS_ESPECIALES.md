@@ -167,5 +167,5 @@ Desplegado el mismo día con el kit y el guion de
 - Página nueva en prod: **1100** «Registro Servicios Especiales App» (bloque 2278, «Solo servicios especiales»). La 860
   (bloque 1600) quedó en «Solo domingos» a las 15:22. Fredy probó en la 1100 reservar, ver el QR y cancelar.
 - **Diferencia con este plan:** ya había **99 reservas activas de Navidad** (jueves 24-dic). Siguen intactas; desde que
-  la 860 está en «Solo domingos» se ven en la 1100. **Falta la entrada de la app hacia `/page/1100`** (Fredy).
+  la 860 está en «Solo domingos» se ven en la 1100. La entrada de la app hacia `/page/1100` la agregó Fredy esa misma tarde.
 - `19.9.0_humo.ps1` ya incluye la 1100.
