@@ -15,7 +15,9 @@ menores sí procede); cero secretos en el repo.
   Fredy Ramirez, 2026-12-03, que sigue para cada rama de producción). Se creó el 2026-12-07 desde la rama de la
   actualización (paso F4, elegido por Fredy: rama nueva por versión). Tag del estado de prod: `vidareal-prod-20261207`.
   Todo trabajo nuevo va en la rama de la actualización en curso y se convierte en la rama de producción de su versión
-  solo después de desplegarla con éxito y con aprobación.
+  solo después de desplegarla con éxito y con aprobación. Un despliegue chico dentro de la misma versión (p. ej. las
+  páginas de reserva, rama `Reservas_PaginaServiciosEspeciales`, 2026-12-09) va en su propia rama y, desplegado y
+  aprobado, adelanta la rama de producción por avance directo (el estado anterior queda en su tag).
 - Ramas de producción anteriores (historia; no trabajar ni desplegar desde ellas): `Produccion_RockRMS_VidaReal_v19.8.1`
   (19.8.1, del 2026-11-27 al 2026-12-07, tag `vidareal-prod-20261127`; ver `docs/HANDOFF/UPGRADE_19.8.1.md`) y
   `hotfix-18.1` (la 18.1). `develop` es un espejo viejo de upstream: no usarla. Las demás ramas del remoto vienen del

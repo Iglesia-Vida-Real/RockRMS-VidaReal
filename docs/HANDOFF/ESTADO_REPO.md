@@ -1,5 +1,17 @@
 # Estado del repositorio al 2026-10-15 (con actualizaciones fechadas; la más reciente arriba)
 
+> **Actualización 2026-12-09 — la rama de producción avanza con un despliegue chico.** Ese día se desplegó en prod el
+> cambio de las páginas de reserva (la 860 solo domingos y la 1100 para los servicios especiales; ver
+> `Dev Tools/Deploy/ReservasPaginas_2026-12/README.md`), hecho en la rama `Reservas_PaginaServiciosEspeciales`. Con el
+> despliegue terminado y verificado, Fredy Ramirez aprobó llevarlo a **`Produccion_RockRMS_VidaReal_v19.9.0`** por
+> avance directo (la rama de producción era ancestro: sin merge ni conflictos), para que siga siendo «lo que corre en
+> prod» y el próximo upgrade no pierda el cambio.
+> - Regla para despliegues chicos dentro de la misma versión de Rock: se trabajan en su propia rama (creada desde la de
+>   producción) y **solo después de desplegarlos con éxito y con aprobación** se adelanta la rama de producción. Nunca se
+>   trabaja directo en ella.
+> - El estado anterior de prod sigue en el tag **`vidareal-prod-20261207`** (`c85d493004`), para volver atrás.
+> - `Reservas_PaginaServiciosEspeciales` queda como historia, sin cambios.
+
 > **Actualización 2026-12-07 — producción corre Rock 19.9.0.** En la ventana del lunes 2026-12-07 (Fredy Ramirez,
 > 08:28–08:51; verificación hasta las 10:38) se desplegó el kit `kit_19.9.0_2026-12-04_P7`, armado desde `55439dcdcf`
 > de la rama **`Actualizacion_RockRMS_VidaReal_v19.8.1_a_v19.9.0`**, + el script de reservas especiales. Resultados en
