@@ -35,6 +35,15 @@ namespace Rock.Blocks.QREVENT
         IsRequired = false,
         Order = 0 )]
 
+    [CustomDropdownListField(
+        "Qué servicios muestra",
+        Key = AttributeKey.ReservationMode,
+        Description = "Todos = domingos y servicios especiales en esta página (como hasta el 2026-12-09). Solo domingos = la semana normal y los especiales que caen en sábado o domingo. Solo servicios especiales = los especiales de lunes a viernes (Navidad, Año Nuevo). Cada página muestra, cancela y da el QR solo de sus propias reservas.",
+        ListSource = ReservationModes.All + "^Todos," + ReservationModes.Sunday + "^Solo domingos," + ReservationModes.Special + "^Solo servicios especiales",
+        IsRequired = false,
+        DefaultValue = ReservationModes.All,
+        Order = 1 )]
+
     public class SundayServiceRegistration : RockBlockType
     {
         #region Properties
@@ -74,6 +83,41 @@ namespace Rock.Blocks.QREVENT
         /// </summary>
         private const int WelcomeVisibleMinutes = SundayServiceTopic.WelcomeVisibleMinutes;
 
+        private string _reservationMode;
+
+        /// <summary>
+        /// Qué servicios reserva esta instancia del bloque (atributo «Qué servicios muestra»). Vacío o
+        /// desconocido = <see cref="ReservationModes.All"/>, el comportamiento de antes del 2026-12-09.
+        /// Sin el script de reservas especiales (BD de dev vieja o reversa) todo es un solo grupo de reemplazo y una
+        /// página de un solo tipo dejaría a la persona sin salida (o reemplazaría la reserva de la otra página):
+        /// entonces se comporta como Todos.
+        /// </summary>
+        private string ReservationMode
+        {
+            get
+            {
+                if ( _reservationMode == null )
+                {
+                    var mode = ReservationModes.Normalize( GetAttributeValue( AttributeKey.ReservationMode ) );
+
+                    if ( mode != ReservationModes.All )
+                    {
+                        using ( var rockContext = new RockContext() )
+                        {
+                            if ( !SundayServiceCapacityAdmin.SpecialReservationsColumnsExist( rockContext ) )
+                            {
+                                mode = ReservationModes.All;
+                            }
+                        }
+                    }
+
+                    _reservationMode = mode;
+                }
+
+                return _reservationMode;
+            }
+        }
+
         #endregion
 
         #region Initialization
@@ -97,7 +141,8 @@ namespace Rock.Blocks.QREVENT
                     notLogged = true,
                     statusHtml = "",
                     campuses = new List<CampusOptionBag>(),
-                    activeReservations = new List<ActiveReservationBag>()
+                    activeReservations = new List<ActiveReservationBag>(),
+                    reservationMode = ReservationMode
                 };
             }
 
@@ -114,7 +159,8 @@ namespace Rock.Blocks.QREVENT
                     campuses = campuses,
                     activeReservations = state.activeReservations,
                     canReserveAnother = state.canReserveAnother,
-                    separateSpecialReservations = state.separateSpecialReservations
+                    separateSpecialReservations = state.separateSpecialReservations,
+                    reservationMode = ReservationMode
                 };
             }
         }
@@ -219,6 +265,7 @@ namespace Rock.Blocks.QREVENT
         /// - 0: No hay suficiente capacidad.
         /// - -1: Slot no encontrado.
         /// - -4: El horario ya cerró (pasó más de 1 h 20 min de su hora de inicio).
+        /// - -6: El horario es de la otra página (domingos / servicios especiales, ver ReservationModes).
         /// - -5: Ya tiene check-in dentro de la ventana de bienvenida; no puede reservar todavía.
         /// - -99: Error inesperado.
         /// </returns>
@@ -287,6 +334,18 @@ namespace Rock.Blocks.QREVENT
                     } );
                 }
 
+                // Servicio de la otra página (domingos / especiales): esta página no lo reserva.
+                if ( IsSlotFromOtherPage( rockContext, bag.campusId, bag.scheduleId, occ ) )
+                {
+                    return ActionOk( new HoldUpsertResponseBag
+                    {
+                        resultCode = -6,
+                        holdToken = "",
+                        availableAfter = 0,
+                        holdSeconds = holdMinutes * 60
+                    } );
+                }
+
                 var pCampus = new SqlParameter( "@CampusId", bag.campusId );
                 var pOcc = new SqlParameter( "@OccurrenceDate", occ );
                 var pSchedule = new SqlParameter( "@ScheduleId", bag.scheduleId );
@@ -347,6 +406,7 @@ EXEC dbo.sp_SundayServiceHoldUpsert
         /// - -2 / -3: Ya existe una reserva activa en el mismo grupo (normal o la misma fecha especial)
         ///   o no se pudo reemplazar la existente. Las de otros grupos no se tocan.
         /// - -4: El horario ya cerró (pasó más de 1 h 20 min de su hora de inicio).
+        /// - -6: El horario es de la otra página (domingos / servicios especiales, ver ReservationModes).
         /// - -5: Ya tiene check-in dentro de la ventana de bienvenida; no puede reservar todavía.
         /// - -99: Error inesperado.
         /// </returns>
@@ -396,9 +456,24 @@ EXEC dbo.sp_SundayServiceHoldUpsert
                     } );
                 }
 
+                // Servicio de la otra página (domingos / especiales), p. ej. un hold apartado en la otra página.
+                if ( IsHoldSlotFromOtherPage( rockContext, holdGuid ) )
+                {
+                    return ActionOk( new ConfirmReservationResponseBag
+                    {
+                        resultCode = -6,
+                        reservationId = 0,
+                        reservationCode = ""
+                    } );
+                }
+
                 // «Reservar otro servicio» (esReemplazo = false) nunca reemplaza. El SP cambia la reserva del mismo
                 // grupo, así que se revisa aquí con la regla de la pantalla (otro dispositivo, lista desactualizada).
-                if ( !bag.esReemplazo && HoldReplacesActiveReservation( rockContext, holdGuid, currentPerson.Id ) )
+                // En la 860 («Solo domingos») una sola reserva del fin de semana: «Reservar otro servicio» no agrega
+                // una segunda de esta página (ver GetReservationState).
+                if ( !bag.esReemplazo
+                    && ( HoldReplacesActiveReservation( rockContext, holdGuid, currentPerson.Id )
+                        || HasSundayPageReservation( GetActiveReservationsInternal( rockContext, currentPerson.Id ) ) ) )
                 {
                     return ActionOk( new ConfirmReservationResponseBag
                     {
@@ -489,6 +564,12 @@ EXEC dbo.sp_SundayServiceReservationConfirm
 
             using ( var rockContext = new RockContext() )
             {
+                // Cada reserva se cancela en su propia página (la otra no la muestra).
+                if ( IsReservationFromOtherPage( rockContext, bag.reservationId ) )
+                {
+                    return ActionOk( new CancelReservationResponseBag { resultCode = -6 } );
+                }
+
                 var pReservationId = new SqlParameter( "@ReservationId", bag.reservationId );
                 var pPersonId = new SqlParameter( "@PersonId", currentPerson.Id );
                 var pPersonAlias = new SqlParameter( "@PersonAliasId", ( object ) currentPerson.PrimaryAliasId ?? DBNull.Value );
@@ -533,16 +614,22 @@ EXEC dbo.sp_SundayServiceReservationCancel
             List<string> reservationCodes;
             using ( var rockContext = new RockContext() )
             {
-                // Solo las de hoy: es el único día en que la puerta puede escanearlas.
-                reservationCodes = rockContext.Database.SqlQuery<string>( @"
-SELECT r.ReservationCode
+                // Solo las de hoy: es el único día en que la puerta puede escanearlas. Y solo las de esta página:
+                // el «¡Bienvenido!» de Navidad no sale en la 860 ni el del domingo en la de especiales.
+                var mode = ReservationMode;
+                reservationCodes = rockContext.Database.SqlQuery<ReservationCodeRow>( @"
+SELECT r.ReservationCode, sl.OccurrenceDate, " + ReservationIsSpecialSqlExpression( rockContext ) + @" AS IsSpecial
 FROM dbo.SundayServiceReservation r
 INNER JOIN dbo.SundayServiceSlot sl ON sl.Id = r.SlotId
 WHERE r.PersonAliasId IN ( SELECT pa.Id FROM dbo.PersonAlias pa WHERE pa.PersonId = @PersonId )
   AND r.Status = 1
   AND sl.OccurrenceDate = @Today",
                     new SqlParameter( "@PersonId", currentPerson.Id ),
-                    new SqlParameter( "@Today", RockDateTime.Today ) )
+                    new SqlParameter( "@Today", RockDateTime.Today ),
+                    new SqlParameter( "@SpecialGuid", new Guid( SundayServiceCapacityAdmin.SpecialServiceCategoryGuid ) ) )
+                    .ToList()
+                    .Where( r => ReservationModes.Includes( mode, r.IsSpecial, r.OccurrenceDate ) )
+                    .Select( r => r.ReservationCode )
                     .Where( code => !string.IsNullOrWhiteSpace( code ) )
                     .ToList();
             }
@@ -617,12 +704,15 @@ SELECT CASE WHEN EXISTS (
 
         private TodayCheckInBag GetTodayCheckInInternal( RockContext rockContext, Person currentPerson )
         {
+            // Sin TOP 1: el filtro de página (abajo) se aplica antes de elegir la más reciente.
             var sql = @"
-SELECT TOP 1
+SELECT
     r.ReservationCode,
     CAST(r.Quantity AS INT) AS Quantity,
     r.CheckedInDateTime,
-    sch.[Name] AS ScheduleName
+    sch.[Name] AS ScheduleName,
+    sl.OccurrenceDate,
+    " + ReservationIsSpecialSqlExpression( rockContext ) + @" AS IsSpecial
 FROM dbo.SundayServiceReservation r
 INNER JOIN dbo.SundayServiceSlot sl ON sl.Id = r.SlotId
 LEFT JOIN dbo.[Schedule] sch ON sch.Id = sl.ScheduleId
@@ -633,11 +723,16 @@ WHERE r.PersonAliasId IN ( SELECT pa.Id FROM dbo.PersonAlias pa WHERE pa.PersonI
 ORDER BY r.CheckedInDateTime DESC";
 
             var now = RockDateTime.Now;
+            var mode = ReservationMode;
             var row = rockContext.Database.SqlQuery<TodayCheckInRow>(
                 sql,
                 new SqlParameter( "@PersonId", currentPerson.Id ),
                 new SqlParameter( "@Today", RockDateTime.Today ),
-                new SqlParameter( "@Since", now.AddMinutes( -WelcomeVisibleMinutes ) ) ).FirstOrDefault();
+                new SqlParameter( "@Since", now.AddMinutes( -WelcomeVisibleMinutes ) ),
+                new SqlParameter( "@SpecialGuid", new Guid( SundayServiceCapacityAdmin.SpecialServiceCategoryGuid ) ) )
+                .ToList()
+                // «¡Bienvenido!» solo en la página de esa reserva (ver GetActiveReservationsInternal).
+                .FirstOrDefault( r => ReservationModes.Includes( mode, r.IsSpecial, r.OccurrenceDate ) );
 
             if ( row == null )
             {
@@ -683,7 +778,8 @@ ORDER BY r.CheckedInDateTime DESC";
 
         /// <summary>
         /// Obtiene las filas de slots que la app ofrece hoy en un campus (ver
-        /// <see cref="SundayServiceCapacityAdmin.OfferedInAppSqlCondition"/>), sin los que ya cerraron.
+        /// <see cref="SundayServiceCapacityAdmin.OfferedInAppSqlCondition"/>), sin los que ya cerraron y solo los
+        /// que reserva esta página (<see cref="ReservationModes.Includes"/>).
         /// </summary>
         /// <param name="rockContext">Contexto de base de datos Rock.</param>
         /// <param name="campusId">ID del campus a consultar; null = todos.</param>
@@ -722,9 +818,13 @@ ORDER BY
 
             var now = RockDateTime.Now;
 
+            var mode = ReservationMode;
+
             return rockContext.Database.SqlQuery<SlotRow>( sql, pCampus, pToday, pSpecial )
                 .ToList()
                 .Where( r => !IsSlotClosedForReservation( r.OccurrenceDate, r.ICalendarContent, r.DoorClosesMinutes, now ) )
+                // Solo los servicios de esta página (domingos o especiales); en modo Todos, todos.
+                .Where( r => ReservationModes.Includes( mode, r.IsSpecial, r.OccurrenceDate ) )
                 .ToList();
         }
 
@@ -740,8 +840,11 @@ ORDER BY
             var separate = SundayServiceCapacityAdmin.SpecialReservationsColumnsExist( rockContext );
             var canReserveAnother = false;
 
-            // Sin reservas, el flujo normal ya ofrece todos los servicios.
-            if ( separate && active.Count > 0 )
+            // Sin reservas, el flujo normal ya ofrece todos los servicios. En la 860 («Solo domingos») cada persona
+            // tiene una sola reserva del fin de semana (pedido de Fredy Ramirez, 2026-12-09): con una de esta página
+            // no se ofrece otra, ni siquiera un especial de sábado o domingo (que en la BD es otro grupo); para
+            // cambiar está «Cambiar horario».
+            if ( separate && active.Count > 0 && !HasSundayPageReservation( active ) )
             {
                 var takenGroups = new HashSet<string>( active.Select( a => ReplaceGroupKey( separate, a.isSpecial, a.occurrenceDate ) ) );
 
@@ -756,6 +859,16 @@ ORDER BY
                 canReserveAnother = canReserveAnother,
                 separateSpecialReservations = separate
             };
+        }
+
+        /// <summary>
+        /// En modo «Solo domingos»: ¿la persona ya tiene una reserva activa de esta página (normal o especial de
+        /// sábado o domingo)? Siempre false en los otros modos.
+        /// </summary>
+        private bool HasSundayPageReservation( List<ActiveReservationBag> active )
+        {
+            // GetActiveReservationsInternal ya trae solo las de esta página.
+            return ReservationMode == ReservationModes.Sunday && active.Count > 0;
         }
 
         /// <summary>
@@ -794,6 +907,57 @@ WHERE h.HoldToken = @HoldToken",
             return GetActiveReservationsInternal( rockContext, personId )
                 .Any( r => ReplaceGroupKey( separate, r.isSpecial, r.occurrenceDate ) == group );
         }
+
+        /// <summary>
+        /// ¿El cupo (sede + fecha + horario) es de un servicio que esta página no reserva (ver
+        /// <see cref="ReservationModes.Includes"/>)? La lista ya no lo ofrece; esto cubre una pantalla abierta desde
+        /// antes de cambiar el modo o una llamada armada a mano. Cupo inexistente = false (de eso responde el SP).
+        /// </summary>
+        private bool IsSlotFromOtherPage( RockContext rockContext, int campusId, int scheduleId, DateTime occurrenceDate )
+        {
+            var mode = ReservationMode;
+            if ( mode == ReservationModes.All )
+            {
+                return false;
+            }
+
+            var row = rockContext.Database.SqlQuery<HoldGroupRow>( @"
+SELECT TOP 1 sl.OccurrenceDate, " + SundayServiceCapacityAdmin.IsSpecialSqlExpression( "sl" ) + @" AS IsSpecial
+FROM dbo.SundayServiceSlot sl
+WHERE sl.CampusId = @CampusId
+  AND sl.OccurrenceDate = @OccurrenceDate
+  AND sl.ScheduleId = @ScheduleId",
+                new SqlParameter( "@CampusId", campusId ),
+                new SqlParameter( "@OccurrenceDate", occurrenceDate.Date ),
+                new SqlParameter( "@ScheduleId", scheduleId ),
+                new SqlParameter( "@SpecialGuid", new Guid( SundayServiceCapacityAdmin.SpecialServiceCategoryGuid ) ) ).FirstOrDefault();
+
+            return row != null && !ReservationModes.Includes( mode, row.IsSpecial, row.OccurrenceDate );
+        }
+
+        /// <summary>
+        /// ¿El cupo del hold es de un servicio que esta página no reserva? Misma regla que
+        /// <see cref="IsSlotFromOtherPage"/>, al confirmar. Hold inexistente = false (de eso responde el SP).
+        /// </summary>
+        private bool IsHoldSlotFromOtherPage( RockContext rockContext, Guid holdToken )
+        {
+            var mode = ReservationMode;
+            if ( mode == ReservationModes.All )
+            {
+                return false;
+            }
+
+            var row = rockContext.Database.SqlQuery<HoldGroupRow>( @"
+SELECT sl.OccurrenceDate, " + SundayServiceCapacityAdmin.IsSpecialSqlExpression( "sl" ) + @" AS IsSpecial
+FROM dbo.SundayServiceHold h
+INNER JOIN dbo.SundayServiceSlot sl ON sl.Id = h.SlotId
+WHERE h.HoldToken = @HoldToken",
+                new SqlParameter( "@HoldToken", holdToken ),
+                new SqlParameter( "@SpecialGuid", new Guid( SundayServiceCapacityAdmin.SpecialServiceCategoryGuid ) ) ).FirstOrDefault();
+
+            return row != null && !ReservationModes.Includes( mode, row.IsSpecial, row.OccurrenceDate );
+        }
+
         /// <summary>
         /// Reservas activas de una persona: la del servicio normal y una por cada fecha de servicio especial
         /// (QREVENT_SundayService_ReservasEspeciales.sql). Sin los servicios que ya cerraron: las reservas
@@ -818,9 +982,7 @@ SELECT
     " + SundayServiceCapacityAdmin.DoorClosesSqlExpression( rockContext, "sl" ) + @" AS DoorClosesMinutes,
     -- Con el script, el grupo de una reserva es el que guardó el SP al confirmarla (SpecialDate), el mismo
     -- que usa al reemplazar: así no cambia si después alguien mueve el horario de categoría.
-    " + ( SundayServiceCapacityAdmin.SpecialReservationsColumnsExist( rockContext )
-        ? "CAST( CASE WHEN r.SpecialDate IS NULL THEN 0 ELSE 1 END AS bit )"
-        : SundayServiceCapacityAdmin.IsSpecialSqlExpression( "sl" ) ) + @" AS IsSpecial
+    " + ReservationIsSpecialSqlExpression( rockContext ) + @" AS IsSpecial
 FROM dbo.SundayServiceReservation r
 INNER JOIN dbo.SundayServiceSlot sl ON sl.Id = r.SlotId
 LEFT JOIN dbo.Campus c ON c.Id = sl.CampusId
@@ -837,6 +999,7 @@ ORDER BY
 
             var now = RockDateTime.Now;
             var spanish = new CultureInfo( "es-ES" );
+            var mode = ReservationMode;
 
             return rockContext.Database.SqlQuery<ActiveReservationRow>(
                     sql,
@@ -844,6 +1007,10 @@ ORDER BY
                     new SqlParameter( "@SpecialGuid", new Guid( SundayServiceCapacityAdmin.SpecialServiceCategoryGuid ) ) )
                 .ToList()
                 .Where( r => !IsSlotClosedForReservation( r.OccurrenceDate, r.ICalendarContent, r.DoorClosesMinutes, now ) )
+                // Cada página ve solo sus reservas (decisión de Fredy Ramirez, 2026-12-09): la 860 no muestra el QR de
+                // Navidad ni la de especiales el del domingo. Los grupos de reemplazo nunca cruzan de página, así que
+                // las reglas de reemplazo no cambian. En modo Todos, todas.
+                .Where( r => ReservationModes.Includes( mode, r.IsSpecial, r.OccurrenceDate ) )
                 .Select( row => new ActiveReservationBag
                 {
                     reservationId = row.ReservationId,
@@ -861,6 +1028,41 @@ ORDER BY
                     isSpecial = row.IsSpecial
                 } )
                 .ToList();
+        }
+
+        /// <summary>
+        /// Expresión SQL (bit) de si la reserva <c>r</c> es de un servicio especial: con el script, su
+        /// <c>SpecialDate</c> (el grupo que guardó el SP al confirmarla); sin él, la categoría del horario del cupo
+        /// <c>sl</c> (necesita el parámetro <c>@SpecialGuid</c>). Misma regla en todas las consultas de reservas.
+        /// </summary>
+        private static string ReservationIsSpecialSqlExpression( RockContext rockContext )
+        {
+            return SundayServiceCapacityAdmin.SpecialReservationsColumnsExist( rockContext )
+                ? "CAST( CASE WHEN r.SpecialDate IS NULL THEN 0 ELSE 1 END AS bit )"
+                : SundayServiceCapacityAdmin.IsSpecialSqlExpression( "sl" );
+        }
+
+        /// <summary>
+        /// ¿La reserva es de un servicio que esta página no reserva (la otra página)? Reserva inexistente = false (de
+        /// eso responde el SP). Siempre false en modo Todos.
+        /// </summary>
+        private bool IsReservationFromOtherPage( RockContext rockContext, int reservationId )
+        {
+            var mode = ReservationMode;
+            if ( mode == ReservationModes.All )
+            {
+                return false;
+            }
+
+            var row = rockContext.Database.SqlQuery<HoldGroupRow>( @"
+SELECT sl.OccurrenceDate, " + ReservationIsSpecialSqlExpression( rockContext ) + @" AS IsSpecial
+FROM dbo.SundayServiceReservation r
+INNER JOIN dbo.SundayServiceSlot sl ON sl.Id = r.SlotId
+WHERE r.Id = @ReservationId",
+                new SqlParameter( "@ReservationId", reservationId ),
+                new SqlParameter( "@SpecialGuid", new Guid( SundayServiceCapacityAdmin.SpecialServiceCategoryGuid ) ) ).FirstOrDefault();
+
+            return row != null && !ReservationModes.Includes( mode, row.IsSpecial, row.OccurrenceDate );
         }
 
         #endregion
@@ -1094,7 +1296,7 @@ WHERE r.Id = @ReservationId";
 
         /// <summary>
         /// Obtiene la lista de campus que tienen algún slot con lugares que la app ofrece hoy
-        /// (misma regla que <see cref="GetWeekSlotsRows"/>).
+        /// (misma regla que <see cref="GetWeekSlotsRows"/>; fuera del modo Todos, solo los servicios de esta página).
         /// </summary>
         /// <param name="today">Fecha de hoy.</param>
         /// <returns>
@@ -1130,6 +1332,18 @@ ORDER BY
 
                 // Clase interna para mapear resultado SQL
                 var rows = rockContext.Database.SqlQuery<CampusRowWithAttr>( sql, pToday ).ToList();
+
+                // Página de solo domingos o solo especiales: quedan las sedes con algún servicio de esta página
+                // que todavía se pueda reservar (la misma lista que verá en el paso de horarios). En modo Todos
+                // no se filtra: la lista es la de siempre.
+                if ( ReservationMode != ReservationModes.All )
+                {
+                    var campusesWithSlots = new HashSet<int>( GetWeekSlotsRows( rockContext, null, today )
+                        .Where( s => s.Capacity - s.ReservedCount - s.HoldCount > 0 )
+                        .Select( s => s.CampusId ) );
+
+                    rows = rows.Where( r => campusesWithSlots.Contains( r.Id ) ).ToList();
+                }
 
                 // Crear lista
                 var list = new List<CampusOptionBag>();
@@ -1209,6 +1423,12 @@ ORDER BY
             /// especial se reemplazan por separado. false = una sola reserva activa, como antes.
             /// </summary>
             public bool separateSpecialReservations { get; set; }
+
+            /// <summary>
+            /// Qué servicios reserva esta página: <see cref="ReservationModes.All"/>, <see cref="ReservationModes.Sunday"/>
+            /// o <see cref="ReservationModes.Special"/> (atributo «Qué servicios muestra»).
+            /// </summary>
+            public string reservationMode { get; set; }
         }
 
         /// <summary>
@@ -1549,6 +1769,19 @@ ORDER BY
             public int Quantity { get; set; }
             public DateTime? CheckedInDateTime { get; set; }
             public string ScheduleName { get; set; }
+            public DateTime OccurrenceDate { get; set; }
+            public bool IsSpecial { get; set; }
+        }
+
+        /// <summary>
+        /// Fila de <see cref="SubscribeToReservation"/>: código de una reserva de hoy y su tipo, para dejar solo las
+        /// de esta página.
+        /// </summary>
+        private class ReservationCodeRow
+        {
+            public string ReservationCode { get; set; }
+            public DateTime OccurrenceDate { get; set; }
+            public bool IsSpecial { get; set; }
         }
 
         public class GetActiveReservationResponseBag
@@ -1681,6 +1914,80 @@ ORDER BY
         private static class AttributeKey
         {
             public const string ConfirmationWorkflow = "ConfirmationWorkflow";
+            public const string ReservationMode = "ReservationMode";
+        }
+
+        #endregion
+
+        #region Reservation Modes
+
+        /// <summary>
+        /// Valores del atributo «Qué servicios muestra» y la regla de qué página reserva cada cupo (2026-12-09,
+        /// decisión de Fredy Ramirez): la 860 se queda con los domingos y una página nueva con los servicios
+        /// especiales. Un especial que cae en <b>sábado o domingo</b> es un «domingo distinto» (un solo servicio u
+        /// otro horario) y se sigue reservando con los domingos; los de lunes a viernes (Navidad, Año Nuevo) van a
+        /// la página de especiales. La administración (862) y la puerta (863) no cambian.
+        /// </summary>
+        public static class ReservationModes
+        {
+            /// <summary>Domingos y especiales en la misma página (lo de antes; valor por omisión).</summary>
+            public const string All = "All";
+
+            /// <summary>La semana normal y los especiales de sábado o domingo.</summary>
+            public const string Sunday = "Sunday";
+
+            /// <summary>Solo los especiales de lunes a viernes.</summary>
+            public const string Special = "Special";
+
+            /// <summary>
+            /// Valor del atributo a uno de los tres modos; vacío o desconocido = <see cref="All"/> (así el bloque
+            /// se comporta igual que antes mientras nadie configure el atributo).
+            /// </summary>
+            public static string Normalize( string value )
+            {
+                var v = ( value ?? "" ).Trim();
+
+                if ( string.Equals( v, Sunday, StringComparison.OrdinalIgnoreCase ) )
+                {
+                    return Sunday;
+                }
+
+                if ( string.Equals( v, Special, StringComparison.OrdinalIgnoreCase ) )
+                {
+                    return Special;
+                }
+
+                return All;
+            }
+
+            /// <summary>
+            /// ¿El cupo (o la reserva) se reserva en la página de servicios especiales? Solo los especiales de lunes
+            /// a viernes. <paramref name="isSpecial"/> es la categoría del horario (cupos) o <c>SpecialDate</c>
+            /// (reservas): las dos coinciden, el SP de confirmar usa la misma regla.
+            /// </summary>
+            public static bool IsForSpecialPage( bool isSpecial, DateTime occurrenceDate )
+            {
+                var day = occurrenceDate.DayOfWeek;
+                return isSpecial && day != DayOfWeek.Saturday && day != DayOfWeek.Sunday;
+            }
+
+            /// <summary>
+            /// ¿Una página en el modo <paramref name="mode"/> ofrece (y deja reservar) ese cupo?
+            /// </summary>
+            public static bool Includes( string mode, bool isSpecial, DateTime occurrenceDate )
+            {
+                switch ( Normalize( mode ) )
+                {
+                    case Sunday:
+                        return !IsForSpecialPage( isSpecial, occurrenceDate );
+
+                    case Special:
+                        return IsForSpecialPage( isSpecial, occurrenceDate );
+
+                    default:
+                        return true;
+                }
+            }
         }
 
         #endregion

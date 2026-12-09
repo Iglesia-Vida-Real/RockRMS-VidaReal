@@ -1,6 +1,6 @@
 # QREVENT — Modulo de Check-in con QR (Frontend Obsidian)
 
-Última actualización: 2026-12-03 (e) (ver las últimas secciones)
+Última actualización: 2026-12-09 (dos páginas de reserva, ver la última sección)
 
 ## Que es este directorio
 
@@ -1433,3 +1433,26 @@ un navegador que de verdad no tenga cámara. En prod (https) no cambia nada.
 **Verificación.** Con la IP de la PC, la 864 da `isSecureContext = false` y sin `mediaDevices`; con `localhost`, `true`
 y con cámara. En la 864 local, con `isSecureContext` simulado en falso, «Iniciar cámara» muestra el mensaje nuevo.
 `vue-tsc` de QREVENT sin errores; los 4 bundles regenerados (`npm run build-fast`). Solo bundles, sin DLL.
+
+## 2026-12-09 — `SundayServiceRegistration.obs`: modo «Solo domingos» / «Solo servicios especiales»
+
+Pantalla del cambio de `Rock.Blocks/QREVENT/CHANGES.md` (misma fecha). Con el ajuste en «Todos» (`reservationMode` vacío
+o `All`) se ve igual que antes.
+- Título del panel: «Reserva de Servicios Especiales» en la página de especiales.
+- «Tus reservas»: (primera versión, cambiada el mismo día: ver abajo) se abría primero una reserva de esta página. En una reserva de la otra página (`fromOtherPage`) no salía
+  «Cambiar horario»; sale «El horario de esta reserva se cambia en …» (`notranslate`).
+- Botón «Reservar un servicio especial» en la página de especiales («Reservar otro servicio» en las demás, texto fijo
+  como antes: lo sigue traduciendo el traductor). Si la persona solo tiene reservas de la otra página y no hay nada que
+  reservar aquí, sale «Por ahora no hay … disponibles para reservar».
+- Paso 1 sin sedes y paso 3 sin horarios en la página de especiales: mensajes propios.
+- Código `-6` del servidor (horario de la otra página) en apartar y confirmar: «Ese horario se reserva en …».
+- De paso: «Dia» → «Día» en el resumen de confirmación del flujo «Reservar otro servicio».
+
+`vue-tsc` de QREVENT sin errores; bundle `SundayServiceRegistration.obs.js` 114 768 B (2026-12-09). Va con el
+`Rock.Blocks.dll` del mismo build.
+
+**Ajuste de la revisión con Fredy (2026-12-09, tarde):** el servidor manda a cada página solo sus reservas, así que se
+quitaron `fromOtherPage`, la nota «El horario de esta reserva se cambia en …», `hasPageReservation` y su aviso, y la
+preferencia de `activeReservation` (vuelve a ser la elegida o la primera, como antes). Nuevo: `CancelReservation` con
+`-6` («Esa reserva se cancela en …»), revisado antes del refresco para que no se tome como cancelada; el `finally`
+sigue liberando `busy`. Bundle 113 922 B. `vue-tsc` sin errores.

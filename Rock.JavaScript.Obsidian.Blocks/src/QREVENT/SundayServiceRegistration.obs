@@ -1,5 +1,5 @@
 <template>
-    <Panel type="block" title="Registro Servicio Dominical" :hasNoBodyPadding="true">
+    <Panel type="block" :title="panelTitle" :hasNoBodyPadding="true">
         <template #default>
             <!-- ===== Blank Layout: página implícita ===== -->
             <div ref="pageEl" class="vrPage">
@@ -135,7 +135,8 @@
 
                                         <!-- Otro servicio sin perder esta reserva (p. ej. Navidad además del domingo). -->
                                         <RockButton v-if="canReserveAnother" btnType="default" @click="startAddFlow" :disabled="busy" style="width: 100%;">
-                                            Reservar otro servicio
+                                            <template v-if="isSpecialPage">Reservar un servicio especial</template>
+                                            <template v-else>Reservar otro servicio</template>
                                         </RockButton>
 
                                         <a v-if="!busy" href="#" class="ssBackLink" @click.prevent="openCancelModal">Cancelar reserva</a>
@@ -150,6 +151,12 @@
                                     <div v-if="step === 1" class="ssScreen">
                                         <div class="ssScreenTitle">Selecciona tu sede</div>
                                         <div class="ssScreenSub text-muted">Elige la sede para ver horarios disponibles.</div>
+
+                                        <!-- En la página de un solo tipo (sobre todo la de especiales, vacía casi todo el año)
+                                             la lista de sedes puede venir vacía: se dice en vez de dejar la pantalla en blanco. -->
+                                        <div v-if="isModePage && campusOptions.length === 0" class="ssSmall text-muted notranslate">
+                                            {{ isSpecialPage ? "Por ahora no hay servicios especiales disponibles para reservar." : "Por ahora no hay horarios disponibles para reservar." }}
+                                        </div>
 
                                         <div class="ssCampusGrid">
                                             <div
@@ -240,6 +247,9 @@
                                             <template v-if="replacing && replaceGroup === null">
                                                 Esta sede no tiene otros servicios para reservar. Prob&aacute; con otra sede.
                                             </template>
+                                            <template v-else-if="isSpecialPage">
+                                                <span class="notranslate">Por ahora esta sede no tiene servicios especiales para reservar. Probá con otra sede.</span>
+                                            </template>
                                             <template v-else>
                                                 No hay horarios para esta sede esta semana. Prob&aacute; con otra sede o volv&eacute; a intentar m&aacute;s tarde.
                                             </template>
@@ -287,7 +297,7 @@
                                                 <div class="ssVal">{{ selectedSummary.campusName }}</div>
                                             </div>
                                             <div class="ssSummaryRow">
-                                                <div class="ssLabel">Dia</div>
+                                                <div class="ssLabel">Día</div>
                                                 <div class="ssVal">{{ selectedSummary.occurrenceDateText }}</div>
                                             </div>
                                             <div class="ssSummaryRow">
@@ -517,6 +527,8 @@ type InitBag = ReservationStateBag & {
     statusHtml: string;
     campuses: CampusOptionBag[];
     todayCheckIn: TodayCheckInBag | null;
+    /** "All" (domingos y especiales, como antes), "Sunday" (860) o "Special" (página de servicios especiales). */
+    reservationMode?: string;
 };
 
 type GetWeekSlotsResponse = { days: DaySlotsBag[] };
@@ -551,6 +563,17 @@ const campusOptions = ref<CampusOptionBag[]>(config.campuses || []);
 const activeReservations = ref<ActiveReservationBag[]>(config.activeReservations || []);
 const canReserveAnother = ref<boolean>(!!config.canReserveAnother);
 const separateSpecialReservations = ref<boolean>(!!config.separateSpecialReservations);
+
+// ---- Qué servicios reserva esta página (atributo «Qué servicios muestra», 2026-12-09) ----
+// La 860 queda con los domingos y una página nueva con los servicios especiales; las dos usan este bloque. Cada
+// página recibe del servidor solo sus propias reservas (QR, cambiar, cancelar y «¡Bienvenido!»).
+const reservationMode = config.reservationMode || "All";
+const isSpecialPage = reservationMode === "Special";
+const isModePage = reservationMode === "Sunday" || isSpecialPage;
+const panelTitle = isSpecialPage ? "Reserva de Servicios Especiales" : "Registro Servicio Dominical";
+const otherPageName = isSpecialPage ? "la página de reservas del domingo" : "la página de servicios especiales";
+/** -6 del servidor: el horario es de la otra página (p. ej. pantalla abierta desde antes de configurar el modo). */
+const otherPageSlotMessage = `Ese horario se reserva en ${otherPageName}. Elegí uno de los de esta página.`;
 
 /** Reserva que muestra la tarjeta; con varias se elige arriba. Si ya no existe, la primera. */
 const shownReservationId = ref<number | null>(null);
@@ -1517,6 +1540,8 @@ async function doHoldUpsertLatest() {
                 ? "Ese horario ya no tiene lugar para esa cantidad. Probá con menos personas o elegí otro horario."
                 : data.resultCode === -4
                     ? "Ese horario ya cerró. Elegí uno de los que siguen disponibles."
+                    : data.resultCode === -6
+                        ? otherPageSlotMessage
                     : data.resultCode === -5
                         ? recentCheckInMessage
                         : data.resultCode === -1
@@ -1689,6 +1714,8 @@ async function confirm() {
                 ? "Se venció el tiempo para confirmar. Elegí tu horario de nuevo."
                 : data.resultCode === -4
                     ? "Ese horario ya cerró. Elegí uno de los que siguen disponibles."
+                    : data.resultCode === -6
+                        ? otherPageSlotMessage
                     : data.resultCode === -5
                         ? recentCheckInMessage
                         : data.resultCode === -2 || data.resultCode === -3
@@ -1778,6 +1805,15 @@ async function confirmCancelReservation() {
         }
 
         const resultCode = Number(res.data?.resultCode ?? 0);
+
+        // -6: la reserva es de la otra página y se cancela allá (pantalla abierta desde antes de configurar el modo).
+        // Va antes del refresco: la lista nueva ya no la trae y abajo se tomaría como cancelada.
+        if (resultCode === -6) {
+            showCancelModal.value = false;
+            showToast("danger", `Esa reserva se cancela en ${otherPageName}.`);
+            await refreshActive();
+            return;
+        }
 
         if (resultCode !== 1) {
             await refreshActive();

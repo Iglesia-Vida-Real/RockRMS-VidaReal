@@ -1,6 +1,6 @@
 # QREVENT — Modulo de Check-in con QR (Backend)
 
-Última actualización: 2026-12-04 (revisión P7: el escáner recibe los horarios de «Service Times»; antes, 2026-12-03 (d): job que crea solo los cupos que faltan de las próximas semanas, ver la última sección; antes: plantilla de horarios guardada por sede y su pantalla más clara)
+Última actualización: 2026-12-09 (dos páginas de reserva: la 860 solo domingos y otra para los especiales, ver la última sección); antes, 2026-12-04 (revisión P7: el escáner recibe los horarios de «Service Times»; antes, 2026-12-03 (d): job que crea solo los cupos que faltan de las próximas semanas, ver la última sección; antes: plantilla de horarios guardada por sede y su pantalla más clara)
 
 ## Que es QREVENT
 
@@ -1342,3 +1342,71 @@ A7 del plan (es del check-in de VidAventura sin reserva). P3 153/153; P4 HTTP 14
 `ReservationScanner.obs`, `CelebremosQrCheckIn.obs`, `qrScanner.obs` (dos) y `Eventos/ticketScanner.obs` (error).
 
 **Despliegue.** Con el kit de la 19.9.0 (`Rock.Blocks.dll` + los 5 bundles del mismo build).
+
+## 2026-12-09 — Dos páginas de reserva: la 860 solo domingos y una página nueva para los servicios especiales
+
+**Pedido.** La 860 queda solo para las reservas del domingo y los servicios especiales (Navidad, Año Nuevo) se reservan
+en otra página parecida, sin perder las reservas que ya hay; la 862 sigue configurando todo y la puerta 863 es la misma.
+Decisiones de Fredy Ramirez (2026-12-09): un especial en **sábado o domingo** se reserva en la 860 («un domingo
+distinto»); los de **lunes a viernes**, en la página nueva «Registro Servicios Especiales App» (copia de la 860).
+Plan, toques en prod y reversa: `docs/qrevent/PLAN_PAGINA_SERVICIOS_ESPECIALES.md`.
+
+**`SundayServiceRegistration.cs`.**
+- Atributo de bloque nuevo **«Qué servicios muestra»** (`ReservationMode`): `All` (Todos, por omisión = lo de antes),
+  `Sunday` (Solo domingos) y `Special` (Solo servicios especiales). Regla en la clase anidada `ReservationModes`
+  (`Normalize`, `IsForSpecialPage`, `Includes`): especial y de lunes a viernes = página de especiales; todo lo demás =
+  domingos. El cupo se clasifica por la categoría de su horario (`IsSpecialSqlExpression`) y la reserva por su
+  `SpecialDate`.
+- Sin el script de reservas especiales (`SpecialReservationsColumnsExist` falso) el modo vale siempre `All`: con un solo
+  grupo de reemplazo, una página de un solo tipo dejaría a la persona sin salida o reemplazaría la reserva de la otra.
+- `GetWeekSlotsRows` filtra por modo (lista de horarios y `canReserveAnother`). En los modos nuevos la lista de sedes
+  solo trae las que tienen un horario disponible en esa página. En `All` nada de esto corre.
+- «Tus reservas» sigue trayendo todas las reservas activas; cada una lleva `fromOtherPage` para que la pantalla oculte
+  «Cambiar horario» en las de la otra página. El `InitBag` lleva `reservationMode`.
+- Servidor: `HoldUpsert` y `ConfirmReservation` devuelven el código nuevo **`-6`** si el cupo (o el hold) es de la otra
+  página (`IsSlotFromOtherPage`, `IsHoldSlotFromOtherPage`). Con los grupos de reemplazo del script, un reemplazo nunca
+  cruza de una página a la otra (el grupo de domingos es "" o una fecha de fin de semana; el de especiales, una fecha
+  de lunes a viernes).
+
+**Sin cambios:** escáner 863 (valida por código de reserva), 862, Wallet, correo de confirmación, base de datos (sin
+script). Las reservas existentes no guardan desde qué página se hicieron.
+
+**Pruebas.** `Rock.Tests.VidaReal`: `SundayServiceRegistrationModeTests` (26 casos de la regla); 179/179. Sitio local
+(`Rock19Test`): página 1082 copiada de la 860 en «Solo servicios especiales» y la 860 en «Solo domingos», con un
+especial de prueba el viernes 11-dic y otro el sábado 12-dic: en «Todos» la 860 mostraba los dos y los normales (igual
+que antes); en «Solo servicios especiales» solo el del viernes; en «Solo domingos» el del sábado y los normales. Reserva
+del viernes en la 1082 y del domingo en la 860: las dos conviven y salen en las dos páginas, con la nota en vez de
+«Cambiar horario» en la de la otra página. `HoldUpsert` armado a mano desde la 860 con el cupo del viernes y desde la
+1082 con el del sábado: `-6` en los dos. Revisión independiente del diff: sin hallazgos en modo «Todos»; se corrigieron
+la traducción del botón, el modo sin script, el mensaje del `-6` y el texto «abiertos» → «disponibles».
+
+**Despliegue.** `Rock.Blocks.dll` + `SundayServiceRegistration.obs.js` juntos (trampa 8). Sin SQL: Rock registra el
+atributo nuevo solo. Mientras nadie cambie el ajuste, todo sigue igual. Pasos en prod: el plan, §5.
+
+**Ajuste de la revisión con Fredy (2026-12-09, tarde): una sola reserva por persona en la 860.** En «Solo domingos» la
+860 seguía ofreciendo «Reservar otro servicio» a quien ya tenía su reserva del domingo, porque un especial de sábado o
+domingo es otro grupo de reemplazo en la BD. Fredy: en la 860 cada persona tiene **una** reserva del fin de semana.
+`HasSundayPageReservation`: en modo `Sunday`, con una reserva activa de esta página, `canReserveAnother` = false, y
+`ConfirmReservation` con `esReemplazo = false` devuelve `-3` («Ya tenés una reserva activa…»). Para cambiar está
+«Cambiar horario». Quien solo tiene reservas de la otra página (Navidad) sí puede reservar su domingo. La página de
+especiales no cambia: Navidad y Año Nuevo son fechas distintas y se pueden tener las dos. Límite conocido: «Cambiar
+horario» sigue cambiando dentro del mismo grupo (un normal por otro normal); para pasar de un normal a un especial de
+fin de semana hay que cancelar y reservar (normalmente ese día los normales no hay: «No habrá»).
+Comprobado en local: reserva del domingo en la 860 → solo «Cambiar horario» y «Cancelar reserva»; `HoldUpsert` +
+`ConfirmReservation` armados a mano con el especial del sábado → `-3`; en la 1082 la misma persona ve «Reservar un
+servicio especial». 179/179.
+
+**Segundo ajuste de la revisión con Fredy (2026-12-09, tarde): cada página muestra solo sus propias reservas.** Fredy no
+quiere que se mezclen: la 860 no muestra el QR de Navidad ni la de especiales el del domingo, y cada reserva se cancela
+en su propia página. Reemplaza a lo de arriba («Tus reservas» con todas y `fromOtherPage`, que se quitó del bag):
+- `GetActiveReservationsInternal` filtra por `ReservationModes.Includes` (lista, QR, «Cambiar horario»,
+  `canReserveAnother`, `HoldReplacesActiveReservation`, `HasSundayPageReservation`). Seguro para el reemplazo: con el
+  script los grupos nunca cruzan de página; sin el script el modo es siempre `All`.
+- `CancelReservation`: `IsReservationFromOtherPage` → `-6` antes del SP.
+- `GetTodayCheckInInternal` («¡Bienvenido!») y `SubscribeToReservation` (aviso en vivo): solo reservas de esta página.
+  `HasRecentCheckIn` (bloqueo de 30 min) **no** se filtra: es de la persona, vale en las dos páginas.
+- La clasificación de una reserva (su `SpecialDate`, o la categoría del horario sin el script) quedó en un solo lugar:
+  `ReservationIsSpecialSqlExpression`.
+Comprobado en local con una reserva del viernes y una del domingo: la 860 muestra solo la del domingo y la 1082 solo la
+del viernes; `GetActiveReservation` de cada página devuelve solo la suya; `CancelReservation` cruzado (1082 → domingo,
+860 → viernes) → `-6` y las dos siguen con `Status = 1`. 179/179; `vue-tsc` sin errores.

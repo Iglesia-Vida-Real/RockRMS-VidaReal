@@ -12,8 +12,31 @@ funciones nuevas de noviembre de 2026: **servicios especiales**, **horario de la
 | Página | Nombre | Quién la usa | Para qué |
 |---|---|---|---|
 | **862** | Configuración de Domingos | Administración / ministerio | Crear y ajustar los servicios, la puerta, la visibilidad; ver métricas |
-| **860** | Registro Domingos App | La congregación (app y web) | Reservar lugar y mostrar su código QR |
-| **863** | Domingos Scanner | Equipo de la puerta | Leer los QR al ingresar |
+| **860** | Registro Domingos App | La congregación (app y web) | Reservar lugar **los domingos** (y los especiales de sábado o domingo) y mostrar su código QR |
+| *(nueva, dic-2026)* | Registro Servicios Especiales App | La congregación (app y web) | Reservar los **especiales de lunes a viernes** (Nochebuena, Año Nuevo) y mostrar su código QR |
+| **863** | Domingos Scanner | Equipo de la puerta | Leer los QR al ingresar (de las dos páginas) |
+
+**Dos páginas de reserva (desde diciembre de 2026).** Las dos páginas tienen el mismo bloque. Su ajuste «Qué
+servicios muestra» (Propiedades del bloque) decide qué se reserva en cada una:
+
+| Valor | Qué muestra | Dónde |
+|---|---|---|
+| Todos | Todo (como hasta el 2026-12-09) | Valor por omisión; ninguna página debería quedar así |
+| Solo domingos | Los servicios normales y los especiales de **sábado o domingo** | 860 |
+| Solo servicios especiales | Los especiales de **lunes a viernes** | Registro Servicios Especiales App |
+
+- En la **860** cada persona tiene **una sola reserva** del fin de semana (normal o especial de sábado o domingo): con
+  ella ya no aparece «Reservar otro servicio»; para cambiar usa «Cambiar horario». En la página de especiales puede
+  tener una por cada fecha (Navidad y Año Nuevo).
+- **Cada página muestra solo sus propias reservas** (decisión de Fredy Ramirez, 2026-12-09): en la 860 la persona
+  ve el QR de su domingo y en la de especiales el de Navidad, sin mezclar. Cada reserva se cambia y se cancela en su
+  propia página (el servidor rechaza cancelar desde la otra). El «¡Bienvenido!» después de escanear sale en la página
+  de esa reserva. El bloqueo de 30 min después de un check-in vale en las dos (es de la persona).
+- La regla la aplica también el servidor: si alguien intenta apartar o confirmar un servicio de la otra página (por
+  ejemplo, con la pantalla abierta desde antes del cambio), ve «Ese horario se reserva en la página de …».
+- Si la base de datos no tiene el script de reservas especiales (solo una BD de desarrollo vieja o después de su
+  reversa), las dos páginas se comportan como «Todos».
+- La app de la iglesia necesita una entrada para cada página (la de especiales la configura Fredy Ramirez).
 
 ---
 
@@ -79,7 +102,7 @@ El encabezado del escáner muestra todos los que están abiertos («A + B»).
 
 ### 2.5 Reglas de las reservas
 
-- Una persona tiene **una reserva activa para los servicios normales** y, además, **una por cada fecha de servicio especial** (desde el 2026-12-02). Cambiar de horario reemplaza solo la del mismo grupo: el domingo por otro horario normal, o Navidad 13:00 por Navidad 17:00. En la app, «Reservar otro servicio» nunca reemplaza nada.
+- Una persona tiene **una reserva activa para los servicios normales** y, además, **una por cada fecha de servicio especial** (desde el 2026-12-02). **Desde el 2026-12-09, en la 860 («Solo domingos») solo una**: la del fin de semana, sea normal o especial de sábado o domingo (ver §1). Cambiar de horario reemplaza solo la del mismo grupo: el domingo por otro horario normal, o Navidad 13:00 por Navidad 17:00. En la app, «Reservar otro servicio» nunca reemplaza nada.
 - Máximo **8 personas** por reserva.
 - Mientras alguien aparta lugares tiene un **apartado temporal** de 2–3 min («Holds» en la pantalla).
 - Después de su **check-in**, la persona no puede reservar otro servicio durante **30 minutos**.
@@ -322,7 +345,10 @@ esa noche (las demás sí): avisar a TI. El número de semanas es el ajuste «Se
 ## 7. Lo que no se debe hacer
 
 - No borrar servicios especiales desde Horarios de Rock ni moverlos de la categoría «Servicios especiales
-  (Reservas)».
+  (Reservas)». Si un especial que ya tiene reservas sale de esa categoría, sus reservas siguen en la página de
+  especiales pero su horario pasa a la 860: esas personas ya no podrían cambiar de horario (solo cancelar).
+- No dejar en «Todos» el ajuste «Qué servicios muestra» de la 860 ni de la página de especiales: los especiales
+  saldrían en las dos.
 - No llenar «Enable Check-in / Close Check-in» de esos horarios ni ligarlos a grupos (eso es del check-in de
   niños, no de las reservas).
 - No editar las listas de horarios de los bloques (atributos de bloque) para un especial ni para un horario

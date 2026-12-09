@@ -8,8 +8,16 @@ Pantallas (sitio interno):
 | Página | Nombre | Para qué |
 |---|---|---|
 | 862 | Configuración de Domingos | Cupos de la semana, servicios especiales, horario de la puerta, visibilidad, métricas |
-| 860 | Registro Domingos App | Donde la gente reserva (la app) |
-| 863 | Domingos Scanner | Puerta: lee el QR de la reserva |
+| 860 | Registro Domingos App | Donde la gente reserva **los domingos** (la app), incluidos los especiales de sábado o domingo |
+| (nueva, dic-2026) | Registro Servicios Especiales App | Donde la gente reserva **los especiales de lunes a viernes** (Nochebuena, Año Nuevo) |
+| 863 | Domingos Scanner | Puerta: lee el QR de la reserva (de las dos páginas) |
+
+**Dos páginas de reserva, una sola configuración (desde diciembre de 2026).** Las dos usan el mismo bloque; lo que
+cambia es su ajuste «Qué servicios muestra» (Propiedades del bloque): «Solo domingos» en la 860 y «Solo servicios
+especiales» en la página nueva. Un especial que cae en **sábado o domingo** se reserva en la 860 (es «un domingo
+distinto»); uno de **lunes a viernes**, en la página de especiales. Todo se sigue configurando en la 862 y la puerta
+863 lee los QR de las dos. **Cada página muestra solo sus propias reservas**: en la 860 la persona ve el QR de su
+domingo y en la de especiales el de Navidad; cada reserva se cambia y se cancela en su propia página.
 
 Detalle técnico: `Rock.Blocks/QREVENT/CHANGES.md` y `Rock.JavaScript.Obsidian.Blocks/src/QREVENT/CHANGES.md`.
 
@@ -108,6 +116,8 @@ Abajo, en **Programados**, están todos los especiales desde hoy con **Editar** 
 | Dos puertas pueden estar abiertas a la vez | El escáner reconoce el servicio de cada reserva |
 | Después de su check-in, una persona no puede reservar otro servicio durante **30 min** | Regla de septiembre, para no apartar dos lugares |
 | Un servicio con reservas **no se puede desactivar** | Protege a quien ya reservó: ocúltalo de la app y avisa |
+| Un especial de **lunes a viernes** solo aparece en la página de especiales; uno de **sábado o domingo**, solo en la 860 | Así la 860 queda para los domingos. La regla la aplica el servidor, no solo la pantalla |
+| En la **860**, **una sola reserva** por persona (normal o especial de fin de semana) | Es la reserva del fin de semana: para cambiarla, «Cambiar horario». En la página de especiales, una por fecha |
 | Ocultar en la app **no apaga la puerta** | Para apagarla: desactivar (sin reservas) o cambiar la hora de cierre |
 
 ### Un domingo con un solo servicio o con otro horario
