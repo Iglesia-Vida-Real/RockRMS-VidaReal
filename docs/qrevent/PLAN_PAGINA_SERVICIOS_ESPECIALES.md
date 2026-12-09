@@ -153,9 +153,11 @@ Sitio `localhost:6229` con `Rock19Test` (aislada). Nada en prod ni en GitHub.
 (`git diff 55439dcdcf`): va solo `Rock.Blocks.dll` (el sitio local lo corre con el `Rock.dll` del kit, SHA256
 `3c2844394864…`). Al armar el kit, comprobar que ese hash es el de prod; si no, parar y revisar (trampa 8).
 
-**Datos de prueba que quedan en `Rock19Test`:** página 1082, los dos especiales de prueba (11 y 12-dic) y las dos
-reservas de prueba (códigos de la cuenta de Fredy). Se quitan después de la revisión con Fredy: desactivar los
-especiales desde la 862 (cancelando antes las reservas) y borrar la página 1082 desde Admin.
+**Datos de prueba en `Rock19Test`: limpiados el 2026-12-09** (después del despliegue en prod, con SQL en una
+transacción): las 9 reservas de prueba (todas canceladas), 1 hold, los 2 cupos y los 2 horarios especiales de prueba
+(Schedule 103 y 104, 11 y 12-dic) y los 9 flujos «EmailReserva» que generaron, con sus 72 valores de atributo. Los
+contadores de los cupos reales quedaron iguales. **Se dejó a propósito** la página 1082 en «Solo servicios especiales» y
+la 860 en «Solo domingos»: así la BD local queda configurada como prod (allí la página es la 1100).
 
 ## 8. Resultado en producción (2026-12-09)
 
